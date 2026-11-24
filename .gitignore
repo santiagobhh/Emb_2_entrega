@@ -1,0 +1,24 @@
+# ============================================================
+# SEGURIDAD: Archivos de credenciales WiFi — NUNCA subir a git
+# ============================================================
+components/wifi_manager/wifi_credentials.h
+main_backup_sources/wifi_credentials.h
+referencia_web/wifi_credentials.h
+**/wifi_credentials.h
+
+# ESP-IDF build artifacts
+build/
+tostadora_potencia/build/
+sdkconfig.old
+*.bin
+*.elf
+*.map
+
+# IDE / clangd cache
+.cache/
+tostadora_potencia/.cache/
+.vscode/
+
+# Python bytecode
+__pycache__/
+*.pyc
