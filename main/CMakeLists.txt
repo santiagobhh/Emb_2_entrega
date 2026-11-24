@@ -16,5 +16,6 @@ idf_component_register(
         roaster_fsm
         serial_telemetry
         wifi_manager
-        web_server
+        system_events
+        mqtt_manager
 )

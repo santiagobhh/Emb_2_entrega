@@ -13,6 +13,7 @@
 
 #include "wifi_manager.h"
 #include "wifi_credentials.h"
+#include "system_events.h"
 
 #ifndef MACSTR
 #define MACSTR "%02x:%02x:%02x:%02x:%02x:%02x"
@@ -46,6 +47,9 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
                 s_sta_connected = false;
                 snprintf(s_sta_ip_str, sizeof(s_sta_ip_str), "Desconectado");
                 ESP_LOGW(TAG, "WiFi STA desconectado (razon: %d). Reintentando en segundo plano...", disc->reason);
+                /* Borrar el bit EVT_WIFI_CONNECTED en el Event Group global */
+                EventGroupHandle_t eg = system_events_get();
+                if (eg != NULL) xEventGroupClearBits(eg, EVT_WIFI_CONNECTED);
                 vTaskDelay(pdMS_TO_TICKS(2000));
                 esp_wifi_connect();
                 break;
@@ -73,6 +77,10 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
             ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
             snprintf(s_sta_ip_str, sizeof(s_sta_ip_str), IPSTR, IP2STR(&event->ip_info.ip));
             s_sta_connected = true;
+
+            /* Activar el bit EVT_WIFI_CONNECTED en el Event Group global */
+            EventGroupHandle_t eg = system_events_get();
+            if (eg != NULL) xEventGroupSetBits(eg, EVT_WIFI_CONNECTED);
 
             ESP_LOGI(TAG, "==========================================================");
             ESP_LOGI(TAG, ">>> ¡WIFI CONECTADO EXITOSAMENTE A %s! <<<", WIFI_SSID);

@@ -14,6 +14,7 @@
 #include "sdmmc_cmd.h"
 #include "driver/sdspi_host.h"
 #include "esp_log.h"
+#include "system_events.h"
 
 static const char *TAG = "SD_LOGGER";
 static sdmmc_card_t *s_sd_card = NULL;
@@ -51,6 +52,9 @@ esp_err_t sdcard_logger_init(void)
     }
 
     s_sd_mounted = true;
+    /* Activar el bit EVT_SD_OK en el Event Group global */
+    EventGroupHandle_t eg = system_events_get();
+    if (eg != NULL) xEventGroupSetBits(eg, EVT_SD_OK);
     ESP_LOGI(TAG, ">>> TARJETA MICROSD MONTADA EXITOSAMENTE EN %s <<<", SD_MOUNT_POINT);
 
     // Inicializar cabecera si el archivo es nuevo
