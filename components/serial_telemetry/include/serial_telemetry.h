@@ -29,7 +29,6 @@ extern "C" {
 #define ERR_FLAG_NONE               0x0000  ///< Sin errores (Operación normal)
 #define ERR_FLAG_TC_DISCONNECTED    0x0001  ///< Termocupla MAX6675 desconectada o circuito abierto
 #define ERR_FLAG_OVERTEMPERATURE    0x0002  ///< Sobretemperatura crítica (>= 225.0 °C)
-#define ERR_FLAG_HX711_OFFLINE      0x0004  ///< Celda de carga / Transmisor HX711 no responde
 #define ERR_FLAG_INTERLOCK_BLOWER   0x0008  ///< Interbloqueo: intento de activar PTC con Blower apagado
 #define ERR_FLAG_SD_NOT_MOUNTED     0x0010  ///< Tarjeta MicroSD no detectada o fallo de montaje FATFS
 #define ERR_FLAG_FRAME_CHECKSUM     0x0020  ///< Error de checksum en trama de comando serial entrante
@@ -48,7 +47,6 @@ typedef struct {
     float amps;                 ///< Corriente del sistema (A)
     float watts;                ///< Potencia instantánea (W)
     float energy_wh;            ///< Energía acumulada (Wh)
-    float weight_g;             ///< Peso actual medido por la celda HX711 (g)
     float temp_c;               ///< Temperatura actual de la termocupla (°C)
     const char *state_str;      ///< Estado FSM ("INIT", "PRECAL", "CARGA", "TOST", "PAUSA", "ENFRIA")
     int mode_num;               ///< Número de modo (1: Bajo, 2: Medio, 3: Alto, 4: Manual)
@@ -66,8 +64,7 @@ esp_err_t serial_telemetry_init(void);
 
 /**
  * @brief Formatea y transmite por UART la línea de telemetría con timestamp y diagnóstico de errores.
- *        Produce exactamente la estructura visual de la terminal:
- *        `[Heartbeat #N | YYYY-MM-DD HH:MM:SS] V: 0.00V | I: 0.00A | P: 0.0W | E: 0.000Wh | Peso: 0.0 g | Temp: 25.00 °C | Estado: INIT | PTC: NO | Err: Sin errores`
+ *        Incluye energía estimada, temperatura, estado, PTC y errores.
  * @param[in] data Puntero a la estructura con los datos actualizados del sistema.
  */
 void serial_telemetry_send_heartbeat(const serial_frame_data_t *data);
@@ -75,6 +72,7 @@ void serial_telemetry_send_heartbeat(const serial_frame_data_t *data);
 /**
  * @brief Genera una trama compacta con Checksum XOR estándar (tipo NMEA) para dataloggers externos.
  *        Formato: `$TOST,HEARTBEAT,DATETIME,STATE,MODE,TEMP,PESO,V,I,W,E,PTC,BLW,MTR,ERR*CHKSUM\r\n`
+ *        Los campos históricos PESO, V, I y W se emiten vacíos.
  * @param[in] data Puntero a los datos de telemetría.
  * @param[out] out_buf Búfer de destino para almacenar la trama.
  * @param[in] max_len Tamaño máximo del búfer.

@@ -31,38 +31,34 @@ extern "C" {
 /** @} */
 
 /**
- * @defgroup PinesSPI Bus SPI Maestro Compartido (Termocupla + MicroSD)
+ * @defgroup PinesSPI Buses SPI independientes para MicroSD y MAX6675
  * @{
  */
-#define PIN_SPI_SCLK            GPIO_NUM_18   ///< Reloj SPI compartido (SCLK)
-#define PIN_SPI_MISO            GPIO_NUM_19   ///< Master In Slave Out compartido (SD DO / MAX6675 SO)
-#define PIN_SPI_MOSI            GPIO_NUM_23   ///< Master Out Slave In compartido (SD DI)
-#define PIN_MAX6675_CS          GPIO_NUM_15   ///< Chip Select Sensor Termocupla MAX6675
+#define PIN_SPI_SCLK            GPIO_NUM_18   ///< Reloj de la MicroSD (SCLK)
+#define PIN_SPI_MISO            GPIO_NUM_19   ///< Salida de datos de la MicroSD (DO)
+#define PIN_SPI_MOSI            GPIO_NUM_23   ///< Entrada de datos de la MicroSD (DI)
 #define PIN_SD_CS               GPIO_NUM_5    ///< Chip Select Tarjeta MicroSD
-#define TOSTADORA_SPI_HOST      SPI2_HOST     ///< Host SPI maestro unificado
+#define TOSTADORA_SPI_HOST      SPI2_HOST     ///< Host dedicado a la MicroSD
 #define SD_MOUNT_POINT          "/sdcard"     ///< Punto de montaje FATFS en VFS
+
+#define PIN_MAX6675_SCLK        GPIO_NUM_17   ///< Reloj del MAX6675 (SCK)
+#define PIN_MAX6675_MISO        GPIO_NUM_35   ///< Entrada del ESP32 conectada a SO
+#define PIN_MAX6675_CS          GPIO_NUM_15   ///< Chip Select del MAX6675
+#define MAX6675_SPI_HOST        SPI3_HOST     ///< Host dedicado al MAX6675
 /** @} */
 
 /**
- * @defgroup PinesI2C Bus I2C Maestro Compartido (OLED + INA226 + RTC DS3231)
+ * @defgroup PinesI2C Buses I2C para OLED y DS3231 (I2C0) y BME280 (I2C1)
  * @{
  */
 #define PIN_I2C_SDA             GPIO_NUM_21   ///< Línea de Datos I2C (SDA)
 #define PIN_I2C_SCL             GPIO_NUM_22   ///< Línea de Reloj I2C (SCL)
+#define PIN_BME280_SDA          GPIO_NUM_16   ///< Datos del bus dedicado al BME280
+#define PIN_BME280_SCL          GPIO_NUM_33   ///< Reloj del bus dedicado al BME280
 
 #define OLED_I2C_ADDR_PRIMARY   0x3C          ///< Dirección I2C principal de la pantalla OLED JMD0.96C
 #define OLED_I2C_ADDR_SECONDARY 0x3D          ///< Dirección I2C secundaria de la pantalla OLED
-#define INA226_I2C_ADDR         0x40          ///< Dirección I2C del monitor de tensión/corriente INA226
 #define DS3231_I2C_ADDR         0x68          ///< Dirección I2C del reloj en tiempo real RTC DS3231
-/** @} */
-
-/**
- * @defgroup PinesHX711 Celda de Carga y ADC de 24 bits HX711
- * @{
- */
-#define PIN_HX711_DT            GPIO_NUM_34   ///< Pin GPI de solo entrada (DOUT de HX711)
-#define PIN_HX711_SCK           GPIO_NUM_2    ///< Pin de salida digital con pull-down natural (PD_SCK de HX711)
-#define HX711_CAL_FACTOR_DEFAULT (-7050.0f)   ///< Factor de calibración predeterminado (cuentas/gramo)
 /** @} */
 
 /**
@@ -70,8 +66,8 @@ extern "C" {
  * @{
  */
 #define PIN_BTN_START_STOP      GPIO_NUM_13   ///< Botón 1: Iniciar Precalentamiento / Tostar / Detener
-#define PIN_BTN_PAUSE_RESUME    GPIO_NUM_33   ///< Botón 2: Pausar / Continuar
-#define PIN_BTN_MODE            GPIO_NUM_16   ///< Botón 3: Selección de Modo (Click) / Tara Báscula (Mantener 1.5s)
+#define PIN_BTN_PAUSE_RESUME    GPIO_NUM_39   ///< Botón 2: Pausar / Continuar (pull-up externo)
+#define PIN_BTN_MODE            GPIO_NUM_36   ///< Botón 3: Modo (pull-up externo)
 /** @} */
 
 /**

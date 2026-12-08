@@ -25,6 +25,7 @@ extern "C" {
 #define EVT_SD_OK           (1 << 2)  ///< MicroSD montada y disponible
 #define EVT_EMERGENCY       (1 << 3)  ///< Corte de emergencia térmica activo
 #define EVT_ROASTING        (1 << 4)  ///< Tostión activa en marcha
+#define EVT_TIME_VALID      (1 << 5)  ///< Hora UTC válida (desde RTC confiable o SNTP)
 /** @} */
 
 /**

@@ -16,7 +16,7 @@ extern "C" {
 #endif
 
 /**
- * @brief Registra e inicializa el dispositivo MAX6675 en el bus SPI compartido.
+ * @brief Inicializa el bus SPI3 y registra el dispositivo MAX6675.
  * @return ESP_OK si el registro en el bus fue exitoso.
  */
 esp_err_t sensor_max6675_init(void);

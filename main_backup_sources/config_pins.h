@@ -44,7 +44,7 @@ extern "C" {
 /** @} */
 
 /**
- * @defgroup PinesI2C Bus I2C Maestro Compartido (OLED + INA226 + RTC DS3231)
+ * @defgroup PinesI2C Bus I2C Maestro Compartido (OLED + RTC DS3231)
  * @{
  */
 #define PIN_I2C_SDA             GPIO_NUM_21   ///< Línea de Datos I2C (SDA)
@@ -52,7 +52,6 @@ extern "C" {
 
 #define OLED_I2C_ADDR_PRIMARY   0x3C          ///< Dirección I2C principal de la pantalla OLED JMD0.96C
 #define OLED_I2C_ADDR_SECONDARY 0x3D          ///< Dirección I2C secundaria de la pantalla OLED
-#define INA226_I2C_ADDR         0x40          ///< Dirección I2C del monitor de tensión/corriente INA226
 #define DS3231_I2C_ADDR         0x68          ///< Dirección I2C del reloj en tiempo real RTC DS3231
 /** @} */
 

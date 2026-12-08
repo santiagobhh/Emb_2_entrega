@@ -43,7 +43,6 @@ void serial_telemetry_get_error_desc(uint16_t error_flags, char *buf, size_t max
 
     APPEND_ERR(ERR_FLAG_TC_DISCONNECTED,  "TC Desc");
     APPEND_ERR(ERR_FLAG_OVERTEMPERATURE,  "!Sobretemp >= 225C!");
-    APPEND_ERR(ERR_FLAG_HX711_OFFLINE,    "HX711 offline");
     APPEND_ERR(ERR_FLAG_INTERLOCK_BLOWER, "Interlock Blower");
     APPEND_ERR(ERR_FLAG_SD_NOT_MOUNTED,   "SD no montada");
     APPEND_ERR(ERR_FLAG_FRAME_CHECKSUM,   "Checksum invalido");
@@ -67,16 +66,10 @@ void serial_telemetry_send_heartbeat(const serial_frame_data_t *data)
     const char *state = (data->state_str != NULL) ? data->state_str : "INIT";
     const char *ptc_str = data->ptc_active ? "SI" : "NO";
 
-    // Formateo visual fiel a la captura de pantalla:
-    // [Heartbeat #XX | YYYY-MM-DD HH:MM:SS] V: 0.00V | I: 0.00A | P: 0.0W | E: 0.000Wh | Peso: 0.2 g | Temp: 25.75 °C | Compuertas:[C1:CERR, C2:CERR] | Estado: INIT | PTC: NO | Err: Sin errores
-    ESP_LOGI(TAG, "[Heartbeat #%lu | %s] V: %.2fV | I: %.2fA | P: %.1fW | E: %.3fWh | Peso: %.1f g | Temp: %.2f °C | Compuertas:[C1:CERR, C2:CERR] | Estado: %s | PTC: %s | Err: %s",
+    ESP_LOGI(TAG, "[Heartbeat #%lu | %s] E est.: %.3fWh | Temp: %.2f °C | Compuertas:[C1:CERR, C2:CERR] | Estado: %s | PTC: %s | Err: %s",
              (unsigned long)data->heartbeat_num,
              dt_str,
-             data->volts,
-             data->amps,
-             data->watts,
              data->energy_wh,
-             data->weight_g,
              data->temp_c,
              state,
              ptc_str,
@@ -89,16 +82,12 @@ size_t serial_telemetry_build_checksum_frame(const serial_frame_data_t *data, ch
 
     char payload[256];
     int len = snprintf(payload, sizeof(payload),
-                       "TOST,%lu,%s,%s,%d,%.2f,%.2f,%.2f,%.2f,%.2f,%.4f,%d,%u,%u,0x%04X",
+                       "TOST,%lu,%s,%s,%d,%.2f,,,,,%.4f,%d,%u,%u,0x%04X",
                        (unsigned long)data->heartbeat_num,
                        (data->datetime_str ? data->datetime_str : "N/A"),
                        (data->state_str ? data->state_str : "STANDBY"),
                        data->mode_num,
                        data->temp_c,
-                       data->weight_g,
-                       data->volts,
-                       data->amps,
-                       data->watts,
                        data->energy_wh,
                        data->ptc_active ? 1 : 0,
                        data->blower_pct,
@@ -164,9 +153,6 @@ bool serial_telemetry_parse_command(const char *frame_str, int *out_cmd_type, in
         return true;
     } else if (strstr(frame_str, "PAUSE") != NULL) {
         if (out_cmd_type) *out_cmd_type = 3;
-        return true;
-    } else if (strstr(frame_str, "TARE") != NULL) {
-        if (out_cmd_type) *out_cmd_type = 4;
         return true;
     } else if (strstr(frame_str, "MODE") != NULL) {
         int m = 1;

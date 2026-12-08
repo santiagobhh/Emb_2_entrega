@@ -4,7 +4,6 @@ idf_component_register(
     REQUIRES
         config_pins
         actuators
-        sensor_hx711
         sdcard_logger
         wifi_manager
         system_events

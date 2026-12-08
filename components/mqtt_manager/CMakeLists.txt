@@ -6,7 +6,9 @@ idf_component_register(
         roaster_fsm
         system_events
         wifi_manager
+        data_store
+        time_service
+        esp_timer
         freertos
         log
 )
-

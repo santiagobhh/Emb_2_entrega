@@ -77,7 +77,7 @@ void oled_display_printf(int x, int y, bool color, uint8_t size, const char *fmt
 void oled_display_render_dashboard(const char *phase_title, int elapsed_sec, int total_sec,
                                    int mode_num, const char *mode_name,
                                    int blower_pct, int ptc_pct, int motor_pct,
-                                   float temp_c, bool tc_connected, float weight_g,
+                                   float temp_c, bool tc_connected,
                                    bool sd_mounted, bool wifi_connected,
                                    const char *time_str);
 

@@ -17,8 +17,8 @@ extern "C" {
 
 typedef enum {
     BTN_INDEX_START_STOP   = 0, ///< Botón 1 (GPIO 13): Iniciar / Detener
-    BTN_INDEX_PAUSE_RESUME = 1, ///< Botón 2 (GPIO 33): Pausar / Continuar
-    BTN_INDEX_MODE_TARE    = 2, ///< Botón 3 (GPIO 16): Modo (Click) / Tara (Mantener 1.5s)
+    BTN_INDEX_PAUSE_RESUME = 1, ///< Botón 2: Pausar / Continuar
+    BTN_INDEX_MODE         = 2, ///< Botón 3: Cambiar perfil con pulsación corta
     BTN_INDEX_COUNT        = 3
 } button_index_t;
 

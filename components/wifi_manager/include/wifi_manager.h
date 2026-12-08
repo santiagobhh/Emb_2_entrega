@@ -26,6 +26,9 @@ bool wifi_manager_is_sta_connected(void);
  */
 void wifi_manager_get_sta_ip(char *buf, size_t maxlen);
 
+/** @brief Lee el estado STA y su dirección IPv4 en un mismo snapshot. */
+bool wifi_manager_get_sta_snapshot(char *buf, size_t maxlen);
+
 /**
  * @brief Obtiene la cadena con la dirección IP del SoftAP local (192.168.4.1).
  */

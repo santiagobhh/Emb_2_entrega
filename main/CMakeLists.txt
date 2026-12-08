@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "main.c"
+    SRCS "main.c" "telemetry_v2.c"
     INCLUDE_DIRS "."
     REQUIRES
         config_pins
@@ -7,8 +7,7 @@ idf_component_register(
         i2c_bus_manager
         spi_bus_manager
         sensor_max6675
-        sensor_hx711
-        sensor_ina226
+        sensor_bme280
         rtc_ds3231
         sdcard_logger
         oled_display
@@ -18,4 +17,8 @@ idf_component_register(
         wifi_manager
         system_events
         mqtt_manager
+        time_service
+        data_store
+        nvs_flash
+        esp_timer
 )

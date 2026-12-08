@@ -182,7 +182,7 @@ void oled_display_printf(int x, int y, bool color, uint8_t size, const char *fmt
 void oled_display_render_dashboard(const char *phase_title, int elapsed_sec, int total_sec,
                                    int mode_num, const char *mode_name,
                                    int blower_pct, int ptc_pct, int motor_pct,
-                                   float temp_c, bool tc_connected, float weight_g,
+                                   float temp_c, bool tc_connected,
                                    bool sd_mounted, bool wifi_connected,
                                    const char *time_str)
 {
@@ -214,14 +214,14 @@ void oled_display_render_dashboard(const char *phase_title, int elapsed_sec, int
         oled_display_printf(3, 21, true, 1, "BLW:%2d%%  PTC: OFF", blower_pct);
     }
 
-    // 4. Fila 3 (y = 30): Temperatura y Peso
+    // 4. Fila 3 (y = 30): Temperatura
     char t_str[12];
     if (!tc_connected) {
         snprintf(t_str, sizeof(t_str), "T:!DESCON!");
     } else {
         snprintf(t_str, sizeof(t_str), "T:%5.1f~C", temp_c);
     }
-    oled_display_printf(3, 30, true, 1, "%-10s P:%4.1fg", t_str, weight_g);
+    oled_display_draw_string(3, 30, t_str, true, 1);
 
     // 5. Fila 4 (y = 39): Motor + SD + WiFi
     oled_display_printf(3, 39, true, 1, "MTR:%3d%% %s %s", motor_pct,

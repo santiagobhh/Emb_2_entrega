@@ -1,0 +1,10 @@
+menu "Reloj de la tostadora"
+
+config TOSTADORA_SNTP
+    bool "Activar sincronización SNTP para la prueba de rúbrica"
+    default n
+    help
+        La configuración normal obtiene la hora del DS3231. Esta opción
+        permite volver a habilitar la sincronización por red para ensayos.
+
+endmenu

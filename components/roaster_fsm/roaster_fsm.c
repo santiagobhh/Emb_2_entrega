@@ -17,7 +17,6 @@
 #include "roaster_fsm.h"
 #include "config_pins.h"
 #include "actuators.h"
-#include "sensor_hx711.h"
 #include "sdcard_logger.h"
 #include "wifi_manager.h"
 #include "system_events.h"
@@ -73,13 +72,10 @@ static int   s_tick_counter_20ms = 0;
 
 static float s_real_temp_c    = 0.0f;
 static bool  s_tc_connected   = false;
+static TickType_t s_tc_sample_tick;
 static float s_est_power_w    = 0.0f;
 static float s_est_energy_kwh = 0.0f;
-static float s_volts          = 10.0f;
-static float s_amps           = 0.0f;
-static float s_watts          = 0.0f;
 static char  s_datetime_str[24] = "----/--/-- --:--:--";
-static char  s_time_str[12]     = "--:--:--";
 
 /* =========================================================================
  * Primitivas FreeRTOS
@@ -87,6 +83,18 @@ static char  s_time_str[12]     = "--:--:--";
 static SemaphoreHandle_t s_fsm_mutex    = NULL;
 static QueueHandle_t     s_cmd_queue    = NULL;
 static SemaphoreHandle_t s_emergency_sem = NULL;
+static roaster_state_observer_t s_state_observer;
+
+static void set_state(sys_state_t state, bool mutex_held)
+{
+    if (state == s_system_state) return;
+    s_system_state = state;
+    if (s_state_observer) {
+        bool fresh = mutex_held && s_tc_connected &&
+                     xTaskGetTickCount() - s_tc_sample_tick <= pdMS_TO_TICKS(1000);
+        s_state_observer(state, fresh ? s_real_temp_c : 0.0f, fresh);
+    }
+}
 
 /* =========================================================================
  * Función interna: estimación de energía
@@ -107,7 +115,7 @@ static void update_energy_estimation(float dt_sec)
 /* =========================================================================
  * Inicialización
  * ========================================================================= */
-esp_err_t roaster_fsm_init(void)
+esp_err_t roaster_fsm_init(roaster_state_observer_t state_observer)
 {
     if (s_fsm_mutex == NULL) {
         s_fsm_mutex = xSemaphoreCreateMutex();
@@ -119,13 +127,13 @@ esp_err_t roaster_fsm_init(void)
         s_emergency_sem = xSemaphoreCreateBinary();
     }
 
+    s_state_observer = state_observer;
     s_current_mode   = ROAST_MODE_1_LOW;
     s_system_state   = SYS_STATE_STANDBY;
     s_elapsed_sec    = 0;
     s_cooldown_timer = 0;
     s_est_power_w    = 0.0f;
     s_est_energy_kwh = 0.0f;
-    s_volts = 10.0f; s_amps = 0.0f; s_watts = 0.0f;
 
     ESP_LOGI(TAG, "FSM inicializada (Cola, Mutex y Semáforo Binario creados).");
     return ESP_OK;
@@ -139,7 +147,7 @@ void roaster_fsm_start_preheat(void)
     if (xSemaphoreTake(s_fsm_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
         ESP_LOGI(TAG, ">>> INICIANDO PRECALENTAMIENTO (Objetivo: %.1f °C) <<<",
                  s_preheat_target_temp_c);
-        s_system_state = SYS_STATE_PREHEATING;
+        set_state(SYS_STATE_PREHEATING, true);
         s_elapsed_sec  = 0;
         s_cooldown_timer = 0;
         if (s_emergency_sem != NULL) xSemaphoreTake(s_emergency_sem, 0);
@@ -155,7 +163,7 @@ void roaster_fsm_start_roast(void)
     if (xSemaphoreTake(s_fsm_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
         ESP_LOGI(TAG, ">>> INICIANDO TOSTIÓN DIRECTA EN MODO %d (%s) <<<",
                  s_current_mode + 1, s_mode_profiles[s_current_mode].name);
-        s_system_state = SYS_STATE_ROASTING;
+        set_state(SYS_STATE_ROASTING, true);
         s_elapsed_sec  = 0;
         s_cooldown_timer = 0;
         if (s_emergency_sem != NULL) xSemaphoreTake(s_emergency_sem, 0);
@@ -177,7 +185,7 @@ void roaster_fsm_pause_resume(void)
             s_system_state == SYS_STATE_PREHEATING ||
             s_system_state == SYS_STATE_CHARGING) {
             s_state_before_pause = s_system_state;
-            s_system_state = SYS_STATE_PAUSED;
+            set_state(SYS_STATE_PAUSED, true);
             ptc_set_power(0);
             motor_set_speed(0);
             blower_set_power(0);
@@ -186,7 +194,7 @@ void roaster_fsm_pause_resume(void)
             EventGroupHandle_t eg = system_events_get();
             if (eg != NULL) xEventGroupClearBits(eg, EVT_ROASTING);
         } else if (s_system_state == SYS_STATE_PAUSED) {
-            s_system_state = s_state_before_pause;
+            set_state(s_state_before_pause, true);
             ESP_LOGI(TAG, ">>> Secuencia REANUDADA <<<");
             if (s_system_state == SYS_STATE_PREHEATING) {
                 motor_set_speed(MOTOR_DUTY_MAX_POWER);
@@ -215,7 +223,7 @@ void roaster_fsm_stop(void)
         if (s_system_state == SYS_STATE_COOLDOWN ||
             s_system_state == SYS_STATE_EMERGENCY) {
             all_actuators_stop();
-            s_system_state = SYS_STATE_STANDBY;
+            set_state(SYS_STATE_STANDBY, true);
             s_elapsed_sec  = 0;
             s_cooldown_timer = 0;
             if (s_emergency_sem != NULL) xSemaphoreTake(s_emergency_sem, 0);
@@ -224,7 +232,7 @@ void roaster_fsm_stop(void)
         } else {
             ESP_LOGW(TAG, ">>> Secuencia DETENIDA: Activando Enfriamiento Rápido <<<");
             ptc_set_power(0);
-            s_system_state   = SYS_STATE_COOLDOWN;
+            set_state(SYS_STATE_COOLDOWN, true);
             s_cooldown_timer = COOLDOWN_DURATION_SEC;
             blower_set_power(255);
             motor_set_speed(MOTOR_DUTY_MAX_POWER);
@@ -302,7 +310,6 @@ static void roaster_fsm_execute_command(const roaster_cmd_t *cmd)
         case ROASTER_CMD_START_ROAST:    roaster_fsm_start_roast();   break;
         case ROASTER_CMD_PAUSE_RESUME:   roaster_fsm_pause_resume();  break;
         case ROASTER_CMD_STOP:           roaster_fsm_stop();          break;
-        case ROASTER_CMD_TARE:           sensor_hx711_tare(10);       break;
         case ROASTER_CMD_SET_MODE:       roaster_fsm_set_mode((roast_mode_t)cmd->mode); break;
         case ROASTER_CMD_CYCLE_MODE:     roaster_fsm_cycle_mode();    break;
         case ROASTER_CMD_SET_PWM:
@@ -340,7 +347,7 @@ void roaster_fsm_process_20ms(void)
                 if (s_tc_connected && s_real_temp_c >= s_preheat_target_temp_c) {
                     ESP_LOGI(TAG, ">>> ¡PRECALENTADO LISTO (%.1f °C)! Cargar café y pulsar START <<<",
                              s_real_temp_c);
-                    s_system_state = SYS_STATE_CHARGING;
+                    set_state(SYS_STATE_CHARGING, true);
                     ptc_set_power(60);
                     blower_set_power(75);
                     motor_set_speed(MOTOR_DUTY_MAX_POWER);
@@ -375,7 +382,7 @@ void roaster_fsm_process_20ms(void)
                                  s_elapsed_sec);
                     }
                     ptc_set_power(0);
-                    s_system_state   = SYS_STATE_COOLDOWN;
+                    set_state(SYS_STATE_COOLDOWN, true);
                     s_cooldown_timer = COOLDOWN_DURATION_SEC;
                     blower_set_power(255);
                     motor_set_speed(MOTOR_DUTY_MAX_POWER);
@@ -386,7 +393,7 @@ void roaster_fsm_process_20ms(void)
                 s_cooldown_timer--;
                 if (s_cooldown_timer <= 0) {
                     all_actuators_stop();
-                    s_system_state = SYS_STATE_STANDBY;
+                    set_state(SYS_STATE_STANDBY, true);
                     s_elapsed_sec  = 0;
                     ESP_LOGI(TAG, ">>> Enfriamiento concluido. Sistema en STANDBY <<<");
                 }
@@ -408,12 +415,15 @@ void roaster_fsm_get_telemetry(roaster_telemetry_t *t)
     roast_mode_t snap_mode;
     float snap_temp_c, snap_preheat_tgt, snap_power_w, snap_energy_kwh;
     bool  snap_tc_conn, snap_emergency;
-    int   snap_elapsed_sec;
-    float snap_volts, snap_amps, snap_watts;
+    bool  snapshot_valid = false, snap_tc_fresh = false;
+    mode_profile_t profiles[ROAST_MODE_COUNT] = {0};
+    int   snap_elapsed_sec, snap_cooldown_sec = 0;
+    sys_state_t state_before_pause = SYS_STATE_STANDBY;
     char  snap_datetime[24];
 
     if (s_fsm_mutex != NULL && xSemaphoreTake(s_fsm_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
         snap_state       = s_system_state;
+        state_before_pause = s_state_before_pause;
         snap_mode        = s_current_mode;
         snap_temp_c      = s_real_temp_c;
         snap_tc_conn     = s_tc_connected;
@@ -421,9 +431,11 @@ void roaster_fsm_get_telemetry(roaster_telemetry_t *t)
         snap_power_w     = s_est_power_w;
         snap_energy_kwh  = s_est_energy_kwh;
         snap_elapsed_sec = s_elapsed_sec;
-        snap_volts       = s_volts;
-        snap_amps        = s_amps;
-        snap_watts       = s_watts;
+        snap_cooldown_sec = s_cooldown_timer;
+        TickType_t tick = xTaskGetTickCount();
+        snap_tc_fresh    = snap_tc_conn && (tick - s_tc_sample_tick <= pdMS_TO_TICKS(1000));
+        memcpy(profiles, s_mode_profiles, sizeof(profiles));
+        snapshot_valid   = true;
         snap_emergency   = (s_system_state == SYS_STATE_EMERGENCY ||
                             s_real_temp_c >= EMERGENCY_TEMP_CUTOFF_C);
         strncpy(snap_datetime, s_datetime_str, sizeof(snap_datetime) - 1);
@@ -431,12 +443,11 @@ void roaster_fsm_get_telemetry(roaster_telemetry_t *t)
         xSemaphoreGive(s_fsm_mutex);
     } else {
         snap_state = SYS_STATE_STANDBY; snap_mode = ROAST_MODE_1_LOW;
-        snap_temp_c = 0.0f; snap_tc_conn = false; snap_preheat_tgt = s_preheat_target_temp_c;
+        snap_temp_c = 0.0f; snap_tc_conn = false; snap_preheat_tgt = PREHEAT_TARGET_TEMP_C;
         snap_power_w = 0.0f; snap_energy_kwh = 0.0f; snap_elapsed_sec = 0;
-        snap_volts = 0.0f; snap_amps = 0.0f; snap_watts = 0.0f; snap_emergency = false;
+        snap_emergency = false;
         strncpy(snap_datetime, "----/--/-- --:--:--", sizeof(snap_datetime));
     }
-    (void)snap_volts; (void)snap_amps; (void)snap_watts;
 
     // ── 2. Mapeo de estado ──
     const char *state_str = "STANDBY", *state_desc = "Esperando inicio";
@@ -451,9 +462,15 @@ void roaster_fsm_get_telemetry(roaster_telemetry_t *t)
         case SYS_STATE_EMERGENCY:  state_str = "EMERGENCY";  state_desc = "¡Corte por sobretemperatura!";       step_idx = 3; break;
     }
 
-    float tgt      = s_mode_profiles[snap_mode].target_temp_c;
-    int   cfg_time = s_mode_profiles[snap_mode].max_time_sec;
-    if (snap_state == SYS_STATE_PREHEATING) { tgt = snap_preheat_tgt; cfg_time = 600; }
+    float tgt      = profiles[snap_mode].target_temp_c;
+    int   cfg_time = profiles[snap_mode].max_time_sec;
+    sys_state_t timing_state = snap_state == SYS_STATE_PAUSED ? state_before_pause : snap_state;
+    if (timing_state == SYS_STATE_PREHEATING || timing_state == SYS_STATE_CHARGING) {
+        // 600 s es la referencia de interfaz existente. La fase termina por temperatura.
+        tgt = snap_preheat_tgt;
+        cfg_time = 600;
+        step_idx = 1;
+    }
 
     uint8_t blw = 0, mtr = 0, ptc = 0;
     actuators_get_duties(&blw, &mtr, &ptc);
@@ -468,32 +485,37 @@ void roaster_fsm_get_telemetry(roaster_telemetry_t *t)
     t->state_desc         = state_desc;
     t->step_index         = step_idx;
     t->mode               = (int)snap_mode;
-    t->mode_name          = s_mode_profiles[snap_mode].desc;
+    t->mode_name          = snapshot_valid ? profiles[snap_mode].desc : "";
     t->temp_actual        = snap_temp_c;
     t->temp_target        = tgt;
     t->preheat_target     = snap_preheat_tgt;
     t->time_config_sec    = cfg_time;
     t->time_elapsed_sec   = snap_elapsed_sec;
     t->time_remaining_sec = (cfg_time > snap_elapsed_sec) ? (cfg_time - snap_elapsed_sec) : 0;
+    t->cooldown_remaining_sec = snap_cooldown_sec;
     t->power_w            = snap_power_w;
     t->energy_kwh         = snap_energy_kwh;
     t->pwm_ptc            = (ptc * 100) / 255;
     t->pwm_blw            = (blw * 100) / 255;
     t->pwm_mtr            = (mtr * 100) / 255;
+    t->duty_ptc           = ptc;
+    t->duty_blw           = blw;
+    t->duty_mtr           = mtr;
     t->tc_connected       = snap_tc_conn;
+    t->tc_sample_fresh    = snap_tc_fresh;
+    t->snapshot_valid     = snapshot_valid;
     t->emergency          = snap_emergency;
     t->rtc_time           = s_rtc_buf;
 
-    for (int i = 0; i < 4; i++) {
-        t->m_temp[i] = s_mode_profiles[i].target_temp_c;
-        t->m_time[i] = s_mode_profiles[i].max_time_sec;
-        t->m_ptc[i]  = (s_mode_profiles[i].ptc_duty    * 100) / 255;
-        t->m_blw[i]  = (s_mode_profiles[i].blower_duty * 100) / 255;
-        t->m_mtr[i]  = (s_mode_profiles[i].motor_duty  * 100) / 255;
+    for (int i = 0; i < ROAST_MODE_COUNT; i++) {
+        t->m_temp[i] = profiles[i].target_temp_c;
+        t->m_time[i] = profiles[i].max_time_sec;
+        t->m_ptc[i]  = (profiles[i].ptc_duty    * 100) / 255;
+        t->m_blw[i]  = (profiles[i].blower_duty * 100) / 255;
+        t->m_mtr[i]  = (profiles[i].motor_duty  * 100) / 255;
     }
 
     // ── 5. Llamadas a drivers externos FUERA del mutex ──
-    t->weight_g    = sensor_hx711_get_weight();
     t->sd_ok       = sdcard_logger_is_mounted();
 
     static char ip_buf[24];
@@ -593,10 +615,10 @@ void roaster_fsm_trigger_emergency(void)
 void roaster_fsm_set_emergency_state(void)
 {
     if (s_fsm_mutex != NULL && xSemaphoreTake(s_fsm_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        s_system_state = SYS_STATE_EMERGENCY;
+        set_state(SYS_STATE_EMERGENCY, true);
         xSemaphoreGive(s_fsm_mutex);
     } else {
-        s_system_state = SYS_STATE_EMERGENCY;
+        set_state(SYS_STATE_EMERGENCY, false);
     }
 }
 
@@ -608,6 +630,7 @@ void roaster_fsm_update_temperature(float temp_c, bool tc_connected)
     if (s_fsm_mutex != NULL && xSemaphoreTake(s_fsm_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
         s_real_temp_c  = temp_c;
         s_tc_connected = tc_connected;
+        s_tc_sample_tick = xTaskGetTickCount();
         xSemaphoreGive(s_fsm_mutex);
     } else {
         s_real_temp_c  = temp_c;
@@ -615,34 +638,12 @@ void roaster_fsm_update_temperature(float temp_c, bool tc_connected)
     }
 }
 
-void roaster_fsm_update_electrical_and_time(float volts, float amps, float watts,
-                                            const char *datetime, const char *time_str)
+void roaster_fsm_update_datetime(const char *datetime)
 {
-    if (s_fsm_mutex != NULL && xSemaphoreTake(s_fsm_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        s_volts = volts; s_amps = amps; s_watts = watts;
-        if (datetime) {
-            strncpy(s_datetime_str, datetime, sizeof(s_datetime_str) - 1);
-            s_datetime_str[sizeof(s_datetime_str) - 1] = '\0';
-        }
-        if (time_str) {
-            strncpy(s_time_str, time_str, sizeof(s_time_str) - 1);
-            s_time_str[sizeof(s_time_str) - 1] = '\0';
-        }
+    if (datetime && s_fsm_mutex != NULL && xSemaphoreTake(s_fsm_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
+        strncpy(s_datetime_str, datetime, sizeof(s_datetime_str) - 1);
+        s_datetime_str[sizeof(s_datetime_str) - 1] = '\0';
         xSemaphoreGive(s_fsm_mutex);
-    }
-}
-
-void roaster_fsm_get_electrical(float *out_volts, float *out_amps, float *out_watts)
-{
-    if (s_fsm_mutex != NULL && xSemaphoreTake(s_fsm_mutex, pdMS_TO_TICKS(50)) == pdTRUE) {
-        if (out_volts) *out_volts = s_volts;
-        if (out_amps)  *out_amps  = s_amps;
-        if (out_watts) *out_watts = s_watts;
-        xSemaphoreGive(s_fsm_mutex);
-    } else {
-        if (out_volts) *out_volts = s_volts;
-        if (out_amps)  *out_amps  = s_amps;
-        if (out_watts) *out_watts = s_watts;
     }
 }
 

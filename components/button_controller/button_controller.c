@@ -13,9 +13,9 @@
 static const char *TAG = "BOTONES";
 
 static const gpio_num_t s_btn_pins[BTN_INDEX_COUNT] = {
-    PIN_BTN_START_STOP,   // GPIO 13
-    PIN_BTN_PAUSE_RESUME, // GPIO 33
-    PIN_BTN_MODE          // GPIO 16
+    PIN_BTN_START_STOP,
+    PIN_BTN_PAUSE_RESUME,
+    PIN_BTN_MODE
 };
 
 #define DEBOUNCE_STABLE_TICKS   4   // 4 muestras de 20ms = 80ms antirrebote inmune a ruido EMI
@@ -35,19 +35,23 @@ static button_state_t s_buttons[BTN_INDEX_COUNT];
 
 esp_err_t button_controller_init(void)
 {
-    ESP_LOGI(TAG, "Configurando botones pulsadores (GPIO %d, GPIO %d, GPIO %d con Pull-Up)...",
+    ESP_LOGI(TAG, "Pulsadores: inicio/paro GPIO %d (pull-up interno), pausa GPIO %d y modo GPIO %d (pull-up externo)",
              PIN_BTN_START_STOP, PIN_BTN_PAUSE_RESUME, PIN_BTN_MODE);
 
     gpio_config_t btn_cfg = {
-        .pin_bit_mask = (1ULL << PIN_BTN_START_STOP) |
-                        (1ULL << PIN_BTN_PAUSE_RESUME) |
-                        (1ULL << PIN_BTN_MODE),
+        .pin_bit_mask = 1ULL << PIN_BTN_START_STOP,
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
         .pull_down_en = GPIO_PULLDOWN_DISABLE,
         .intr_type = GPIO_INTR_DISABLE,
     };
     esp_err_t ret = gpio_config(&btn_cfg);
+    if (ret != ESP_OK) return ret;
+
+    // GPIO36 y GPIO39 solo admiten entrada y requieren pull-up externo.
+    btn_cfg.pin_bit_mask = (1ULL << PIN_BTN_PAUSE_RESUME) | (1ULL << PIN_BTN_MODE);
+    btn_cfg.pull_up_en = GPIO_PULLUP_DISABLE;
+    ret = gpio_config(&btn_cfg);
     if (ret != ESP_OK) return ret;
 
     for (int i = 0; i < BTN_INDEX_COUNT; i++) {

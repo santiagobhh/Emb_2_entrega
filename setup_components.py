@@ -51,13 +51,6 @@ components_spec = [
         "requires": ["config_pins", "esp_driver_gpio", "esp_timer", "freertos"]
     },
     {
-        "name": "sensor_ina226",
-        "srcs": ["sensor_ina226.c"],
-        "public_headers": ["sensor_ina226.h"],
-        "private_headers": [],
-        "requires": ["i2c_bus_manager", "config_pins", "esp_driver_i2c", "freertos"]
-    },
-    {
         "name": "rtc_ds3231",
         "srcs": ["rtc_ds3231.c"],
         "public_headers": ["rtc_ds3231.h"],
@@ -113,7 +106,7 @@ components_spec = [
         "private_headers": [],
         "requires": [
             "config_pins", "actuators", "sensor_max6675", "sensor_hx711",
-            "sensor_ina226", "rtc_ds3231", "sdcard_logger", "oled_display",
+            "rtc_ds3231", "sdcard_logger", "oled_display",
             "button_controller", "wifi_manager", "web_server", "serial_telemetry", "freertos"
         ]
     }

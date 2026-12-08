@@ -28,6 +28,7 @@ static const char *TAG = "WIFI_MGR";
 static bool s_sta_connected = false;
 static char s_sta_ip_str[20] = "Desconectado";
 static char s_ap_ip_str[20]  = "192.168.4.1";
+static portMUX_TYPE s_sta_snapshot_mux = portMUX_INITIALIZER_UNLOCKED;
 
 static esp_netif_t *s_netif_sta = NULL;
 static esp_netif_t *s_netif_ap  = NULL;
@@ -44,13 +45,15 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
 
             case WIFI_EVENT_STA_DISCONNECTED: {
                 wifi_event_sta_disconnected_t *disc = (wifi_event_sta_disconnected_t *)event_data;
+                portENTER_CRITICAL(&s_sta_snapshot_mux);
                 s_sta_connected = false;
-                snprintf(s_sta_ip_str, sizeof(s_sta_ip_str), "Desconectado");
-                ESP_LOGW(TAG, "WiFi STA desconectado (razon: %d). Reintentando en segundo plano...", disc->reason);
+                memcpy(s_sta_ip_str, "Desconectado", sizeof("Desconectado"));
+                portEXIT_CRITICAL(&s_sta_snapshot_mux);
+                ESP_LOGW(TAG, "WiFi STA desconectado (razon: %d). Reintentando conexión...", disc->reason);
                 /* Borrar el bit EVT_WIFI_CONNECTED en el Event Group global */
                 EventGroupHandle_t eg = system_events_get();
                 if (eg != NULL) xEventGroupClearBits(eg, EVT_WIFI_CONNECTED);
-                vTaskDelay(pdMS_TO_TICKS(2000));
+                /* Reconexión sin bloqueo dentro del event loop por defecto */
                 esp_wifi_connect();
                 break;
             }
@@ -75,8 +78,12 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
     } else if (event_base == IP_EVENT) {
         if (event_id == IP_EVENT_STA_GOT_IP) {
             ip_event_got_ip_t *event = (ip_event_got_ip_t *)event_data;
-            snprintf(s_sta_ip_str, sizeof(s_sta_ip_str), IPSTR, IP2STR(&event->ip_info.ip));
+            char ip[sizeof(s_sta_ip_str)] = {0};
+            snprintf(ip, sizeof(ip), IPSTR, IP2STR(&event->ip_info.ip));
+            portENTER_CRITICAL(&s_sta_snapshot_mux);
+            memcpy(s_sta_ip_str, ip, sizeof(ip));
             s_sta_connected = true;
+            portEXIT_CRITICAL(&s_sta_snapshot_mux);
 
             /* Activar el bit EVT_WIFI_CONNECTED en el Event Group global */
             EventGroupHandle_t eg = system_events_get();
@@ -84,7 +91,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t event_base,
 
             ESP_LOGI(TAG, "==========================================================");
             ESP_LOGI(TAG, ">>> ¡WIFI CONECTADO EXITOSAMENTE A %s! <<<", WIFI_SSID);
-            ESP_LOGI(TAG, ">>> IP STA (Router): http://%s/                    <<<", s_sta_ip_str);
+            ESP_LOGI(TAG, ">>> IP STA (Router): http://%s/                    <<<", ip);
             ESP_LOGI(TAG, ">>> IP AP (Directo): http://%s/                    <<<", s_ap_ip_str);
             ESP_LOGI(TAG, "==========================================================");
         }
@@ -97,10 +104,6 @@ esp_err_t wifi_manager_init(void)
 
     // 1. Inicializar almacenamiento no volátil NVS para calibraciones y WiFi
     esp_err_t ret = nvs_flash_init();
-    if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        ESP_ERROR_CHECK(nvs_flash_erase());
-        ret = nvs_flash_init();
-    }
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "Fallo al inicializar NVS Flash: %s", esp_err_to_name(ret));
         return ret;
@@ -172,14 +175,25 @@ esp_err_t wifi_manager_init(void)
 
 bool wifi_manager_is_sta_connected(void)
 {
-    return s_sta_connected;
+    return wifi_manager_get_sta_snapshot(NULL, 0);
 }
 
 void wifi_manager_get_sta_ip(char *buf, size_t maxlen)
 {
-    if (buf == NULL || maxlen == 0) return;
-    strncpy(buf, s_sta_ip_str, maxlen - 1);
-    buf[maxlen - 1] = '\0';
+    wifi_manager_get_sta_snapshot(buf, maxlen);
+}
+
+bool wifi_manager_get_sta_snapshot(char *buf, size_t maxlen)
+{
+    portENTER_CRITICAL(&s_sta_snapshot_mux);
+    bool connected = s_sta_connected;
+    if (buf && maxlen) {
+        size_t copy = maxlen < sizeof(s_sta_ip_str) ? maxlen : sizeof(s_sta_ip_str);
+        memcpy(buf, s_sta_ip_str, copy - 1);
+        buf[copy - 1] = '\0';
+    }
+    portEXIT_CRITICAL(&s_sta_snapshot_mux);
+    return connected;
 }
 
 void wifi_manager_get_ap_ip(char *buf, size_t maxlen)

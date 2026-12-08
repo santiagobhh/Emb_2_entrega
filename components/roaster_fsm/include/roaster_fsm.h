@@ -38,7 +38,6 @@ typedef enum {
     ROASTER_CMD_START_ROAST,       ///< Iniciar tostión directa
     ROASTER_CMD_PAUSE_RESUME,      ///< Alternar pausa / reanudación
     ROASTER_CMD_STOP,              ///< Detener y activar enfriamiento
-    ROASTER_CMD_TARE,              ///< Ejecutar tara de la celda de carga
     ROASTER_CMD_SET_MODE,          ///< Seleccionar modo específico (campo mode)
     ROASTER_CMD_CYCLE_MODE,        ///< Avanzar al siguiente modo (1→2→3)
     ROASTER_CMD_SET_PWM,           ///< Control manual de PWM (ptc_pct, blw_pct, mtr_pct)
@@ -79,17 +78,20 @@ typedef struct {
     float temp_actual;          ///< MAX6675 °C
     float temp_target;          ///< Temperatura objetivo del modo activo
     float preheat_target;       ///< Temperatura objetivo de precalentamiento
-    float weight_g;             ///< HX711 g
     int   time_config_sec;      ///< Tiempo total configurado (s)
     int   time_remaining_sec;   ///< Tiempo restante (s)
+    int   cooldown_remaining_sec; ///< Cuenta regresiva de enfriamiento (s)
     int   time_elapsed_sec;     ///< Tiempo transcurrido (s)
     float power_w;              ///< Potencia instantánea estimada (W)
     float energy_kwh;           ///< Energía acumulada estimada (kWh)
     int   pwm_ptc;              ///< PTC % (0..100)
     int   pwm_blw;              ///< Blower % (0..100)
     int   pwm_mtr;              ///< Motor % (0..100)
+    uint8_t duty_ptc, duty_blw, duty_mtr; ///< PWM reportado por el driver, escala 0..255
     bool  sd_ok;                ///< MicroSD disponible
     bool  tc_connected;         ///< Termocupla MAX6675 conectada
+    bool  tc_sample_fresh;      ///< Adquisición reciente para la telemetría MQTT
+    bool  snapshot_valid;       ///< Datos de la FSM obtenidos bajo mutex
     bool  emergency;            ///< Corte de seguridad activo
     const char *wifi_ip;        ///< Dirección IP activa
     bool  wifi_connected;       ///< Conexión STA activa al router
@@ -127,6 +129,9 @@ typedef enum {
     SYS_STATE_EMERGENCY,      ///< Corte irrevocable por sobretemperatura
 } sys_state_t;
 
+/** Observador de transición. Se ejecuta en la tarea de control y no debe bloquear. */
+typedef void (*roaster_state_observer_t)(sys_state_t state, float temp_c, bool tc_fresh);
+
 /** @struct mode_profile_t */
 typedef struct {
     const char *name;      ///< Nombre corto ("BAJO", "MEDIO", "ALTO", "MANUAL")
@@ -143,7 +148,7 @@ typedef struct {
  * ========================================================================= */
 
 /** @brief Inicializa la FSM, cola de comandos, mutex y semáforo de emergencia. */
-esp_err_t roaster_fsm_init(void);
+esp_err_t roaster_fsm_init(roaster_state_observer_t state_observer);
 
 /** @brief Inicia el precalentamiento de la cámara hacia PREHEAT_TARGET_TEMP_C. */
 void roaster_fsm_start_preheat(void);
@@ -210,12 +215,8 @@ void roaster_fsm_set_emergency_state(void);
 /** @brief Actualiza la temperatura de la termocupla (protegido por mutex). */
 void roaster_fsm_update_temperature(float temp_c, bool tc_connected);
 
-/** @brief Actualiza lecturas eléctricas e indicador de fecha/hora (protegido por mutex). */
-void roaster_fsm_update_electrical_and_time(float volts, float amps, float watts,
-                                            const char *datetime, const char *time_str);
-
-/** @brief Obtiene lecturas de tensión, corriente y potencia (protegido por mutex). */
-void roaster_fsm_get_electrical(float *out_volts, float *out_amps, float *out_watts);
+/** @brief Actualiza el indicador de fecha y hora local bajo el mutex. */
+void roaster_fsm_update_datetime(const char *datetime);
 
 /** @brief Obtiene el estado actual de la FSM. */
 sys_state_t roaster_fsm_get_state(void);

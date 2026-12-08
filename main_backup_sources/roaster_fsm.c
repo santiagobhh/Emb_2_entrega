@@ -10,7 +10,6 @@
 #include "actuators.h"
 #include "sensor_max6675.h"
 #include "sensor_hx711.h"
-#include "sensor_ina226.h"
 #include "rtc_ds3231.h"
 #include "sdcard_logger.h"
 #include "oled_display.h"
@@ -285,8 +284,6 @@ void roaster_fsm_process_20ms(void)
     if (s_tick_counter_20ms >= 50) {
         s_tick_counter_20ms = 0;
 
-        float v = 0.0f, a = 0.0f, w = 0.0f;
-        sensor_ina226_read(&v, &a, &w);
         float rtc_temp = 0.0f;
         rtc_ds3231_read(s_datetime_str, s_time_str, &rtc_temp);
         update_energy_estimation(1.0f);
@@ -413,9 +410,9 @@ void roaster_fsm_process_20ms(void)
             serial_frame_data_t f_data = {
                 .heartbeat_num = s_hb_seq,
                 .datetime_str  = s_datetime_str,
-                .volts         = v,
-                .amps          = a,
-                .watts         = w,
+                .volts         = 0.0f,
+                .amps          = 0.0f,
+                .watts         = 0.0f,
                 .energy_wh     = s_est_energy_kwh * 1000.0f,
                 .weight_g      = weight_g,
                 .temp_c        = s_real_temp_c,

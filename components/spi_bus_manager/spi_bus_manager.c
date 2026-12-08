@@ -1,6 +1,6 @@
 /**
  * @file spi_bus_manager.c
- * @brief Implementación del bus SPI maestro unificado con soporte DMA para MicroSD y MAX6675.
+ * @brief Implementación del bus SPI2 con DMA para la MicroSD.
  * @author Sistema de Tostión de Café IoT
  * @date 2026
  */
@@ -18,7 +18,7 @@ esp_err_t spi_bus_manager_init(void)
         return ESP_OK;
     }
 
-    ESP_LOGI(TAG, "Configurando bus SPI maestro unificado (SCLK:%d, MISO:%d, MOSI:%d)...",
+    ESP_LOGI(TAG, "Configurando SPI2 para MicroSD (SCLK:%d, MISO:%d, MOSI:%d)...",
              PIN_SPI_SCLK, PIN_SPI_MISO, PIN_SPI_MOSI);
 
     spi_bus_config_t bus_cfg = {
@@ -37,7 +37,7 @@ esp_err_t spi_bus_manager_init(void)
     }
 
     s_spi_initialized = true;
-    ESP_LOGI(TAG, "Bus SPI maestro unificado disponible con éxito.");
+    ESP_LOGI(TAG, "Bus SPI2 listo para la MicroSD.");
     return ESP_OK;
 }
 
