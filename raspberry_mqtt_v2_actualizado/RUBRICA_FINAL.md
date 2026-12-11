@@ -32,7 +32,7 @@ El firmware y sus tópicos se conservan. La hora del proceso llega del DS3231 a 
    | 2 | `.venv/bin/python app.py` | En otro equipo de la LAN, abre `http://IP_DEL_GATEWAY:5000`. Habilita el puerto TCP 5000 solo para la red de ensayo. |
    | 3 | `.venv/bin/python thingspeak_publisher.py` | Muestra el tamaño de los lotes aceptados y, al leerlos de vuelta, las confirmaciones. |
 
-   Puedes arrancar solo el receptor y la web durante el ensayo sin Internet. La vista incluye los controles existentes de la tostadora y debe usarse en una LAN de confianza. El endpoint incremental se comprueba con `curl -fsS 'http://IP_DEL_GATEWAY:5000/api/datos?desde_id=0'`. Usa `siguiente_id` de la respuesta en la siguiente solicitud. Las lecturas de la web son de solo lectura, con un timeout de SQLite de 1 s y respuesta 503 si temporalmente no se puede consultar la base.
+   Puedes arrancar solo el receptor y la web durante el ensayo sin Internet. El dashboard funciona como monitor de solo lectura en la LAN. El endpoint incremental se comprueba con `curl -fsS 'http://IP_DEL_GATEWAY:5000/api/datos?desde_id=0'`. Usa `siguiente_id` de la respuesta en la siguiente solicitud. Las lecturas de la web son de solo lectura, con un timeout de SQLite de 1 s y respuesta 503 si temporalmente no se puede consultar la base.
 
 ## Configuración del canal ThingSpeak
 

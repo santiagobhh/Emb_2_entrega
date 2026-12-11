@@ -1,0 +1,101 @@
+{% macro medida(valor, unidad, decimales=1) -%}
+  {%- if valor is not none -%}
+    {{ '%.*f'|format(decimales, valor) }} <span class="unit">{{ unidad }}</span>
+  {%- else -%}
+    <span class="missing">Sin dato</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{% macro pwm(nombre, valor) %}
+  <div class="pwm-row">
+    <div><span>{{ nombre }}</span><strong>{{ medida(valor, '%', 0) }}</strong></div>
+    {% if valor is not none %}
+      <meter min="0" max="100" value="{{ valor }}" aria-label="{{ nombre }}"></meter>
+    {% endif %}
+  </div>
+{% endmacro %}
+
+<section class="status-banner {{ 'live' if actualidad == 'reciente' else 'previous' }}" aria-labelledby="fase-proceso">
+  <div>
+    <p class="sample-kind">{% if t %}{{ 'Proceso actual' if actualidad == 'reciente' else 'Última muestra registrada' }}{% else %}Proceso de tostión{% endif %}</p>
+    <h2 id="fase-proceso">{{ fase if t else 'Esperando al ESP32' }}</h2>
+    {% if aviso %}<p class="sample-notice">{{ aviso }}</p>{% endif %}
+  </div>
+  <div class="node-details">
+    <span class="node-status {{ 'on' if conexion == 'online' else 'off' if conexion == 'offline' else 'neutral' }}">
+      {{ {'online': 'ESP32 conectado', 'offline': 'ESP32 desconectado'}.get(conexion, 'Conexión sin confirmar') }}
+    </span>
+    <span>{{ dev }}</span>
+    {% if t %}<span>Muestra #{{ t.seq }} · {{ hora }}{% if t.ts_fuente in ('rtc', 'sntp') %} · {{ t.ts_fuente|upper }}{% endif %}</span>{% endif %}
+    {% if nodo and nodo.last_seen %}<span>Último mensaje {{ visto }}</span>{% endif %}
+  </div>
+</section>
+
+<div class="cloud-status" aria-live="polite">
+  <strong>ThingSpeak</strong><span id="cola-nube">Consultando pendientes…</span>
+</div>
+
+{% if t %}
+<div class="summary-grid">
+  <section class="card process-card" aria-labelledby="titulo-proceso">
+    <div class="section-heading">
+      <h2 id="titulo-proceso">Proceso de tostión</h2>
+      <span class="profile">Perfil {{ modo if modo is not none else 'sin dato' }}</span>
+    </div>
+    <ol class="phases">
+      {% for clave in ('STANDBY', 'PREHEATING', 'CHARGING', 'ROASTING', 'COOLDOWN') %}
+        <li{% if t.estado == clave %} class="phase-selected" aria-current="step"{% endif %}>{{ fases[clave] }}</li>
+      {% endfor %}
+    </ol>
+    {% if t.estado in ('PAUSED', 'EMERGENCY') %}
+      <p class="phase-note {{ 'off' if t.estado == 'EMERGENCY' else '' }}">{{ fase }}</p>
+    {% endif %}
+    {% if t.paso is not none %}<p class="muted">Paso reportado {{ t.paso }}</p>{% endif %}
+    {% if t.emergencia or t.alarmas %}<p class="phase-note off">{{ 'Emergencia reportada' if t.emergencia else 'Alarmas activas' }}</p>{% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="titulo-tiempos">
+    <h2 id="titulo-tiempos">Tiempo del proceso</h2>
+    {% if tiempos %}
+      <dl class="data-list">
+        {% for nombre, valor in tiempos %}<div><dt>{{ nombre }}</dt><dd>{{ valor|duracion }}</dd></div>{% endfor %}
+      </dl>
+    {% else %}
+      <p class="muted">Sin tiempos para este estado.</p>
+    {% endif %}
+  </section>
+
+  <section class="card temperature-card" aria-labelledby="titulo-camara">
+    <h2 id="titulo-camara">Temperatura de cámara</h2>
+    <div class="measurement">{{ medida(t.temp_c if t.tc_ok else none, '°C') }}</div>
+    <dl class="data-list">
+      <div><dt>Objetivo</dt><dd>{{ medida(t.temp_obj_c, '°C') }}</dd></div>
+      <div><dt>Objetivo de precalentamiento</dt><dd>{{ medida(t.temp_precal_c, '°C') }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card" aria-labelledby="titulo-pwm">
+    <h2 id="titulo-pwm">PWM de actuadores</h2>
+    {{ pwm('Calefactor', t.pwm_ptc) }}
+    {{ pwm('Ventilador', t.pwm_blw) }}
+    {{ pwm('Motor del tambor', t.pwm_mtr) }}
+  </section>
+
+  <section class="card" aria-labelledby="titulo-ambiente">
+    <h2 id="titulo-ambiente">Condiciones ambientales</h2>
+    <dl class="data-list">
+      <div><dt>Temperatura</dt><dd>{{ medida(t.temp_amb_c, '°C') }}</dd></div>
+      <div><dt>Humedad relativa</dt><dd>{{ medida(t.humedad_pct, '%') }}</dd></div>
+      <div><dt>Presión</dt><dd>{{ medida(t.presion_hpa, 'hPa') }}</dd></div>
+    </dl>
+  </section>
+
+  <section class="card" aria-labelledby="titulo-energia">
+    <h2 id="titulo-energia">Energía estimada</h2>
+    <dl class="data-list">
+      <div><dt>Potencia instantánea</dt><dd>{{ medida(t.pot_est_w, 'W') }}</dd></div>
+      <div><dt>Energía acumulada</dt><dd>{{ medida(t.energia_est_wh, 'Wh', 2) }}</dd></div>
+    </dl>
+  </section>
+</div>
+{% endif %}

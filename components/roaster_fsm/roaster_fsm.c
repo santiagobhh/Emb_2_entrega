@@ -39,22 +39,22 @@ static mode_profile_t s_mode_profiles[ROAST_MODE_COUNT] = {
     [ROAST_MODE_1_LOW]  = {
         .name = "BAJO",  .desc = "Clara (City)",
         .target_temp_c = 198.0f, .max_time_sec = 540,
-        .ptc_duty = 255, .blower_duty = 120, .motor_duty = MOTOR_DUTY_MAX_POWER
+        .ptc_duty = PTC_MAX_DUTY, .blower_duty = 120, .motor_duty = MOTOR_DUTY_MAX_POWER
     },
     [ROAST_MODE_2_MED]  = {
         .name = "MEDIO", .desc = "Media (Full City)",
         .target_temp_c = 208.0f, .max_time_sec = 660,
-        .ptc_duty = 255, .blower_duty = 150, .motor_duty = MOTOR_DUTY_MAX_POWER
+        .ptc_duty = PTC_MAX_DUTY, .blower_duty = 150, .motor_duty = MOTOR_DUTY_MAX_POWER
     },
     [ROAST_MODE_3_HIGH] = {
         .name = "ALTO",  .desc = "Oscura (Italian)",
         .target_temp_c = 218.0f, .max_time_sec = 780,
-        .ptc_duty = 255, .blower_duty = 180, .motor_duty = MOTOR_DUTY_MAX_POWER
+        .ptc_duty = PTC_MAX_DUTY, .blower_duty = 180, .motor_duty = MOTOR_DUTY_MAX_POWER
     },
     [ROAST_MODE_MANUAL] = {
         .name = "MANUAL", .desc = "Personalizado",
         .target_temp_c = 200.0f, .max_time_sec = 720,
-        .ptc_duty = 255, .blower_duty = 150, .motor_duty = MOTOR_DUTY_MAX_POWER
+        .ptc_duty = PTC_MAX_DUTY, .blower_duty = 150, .motor_duty = MOTOR_DUTY_MAX_POWER
     }
 };
 
@@ -153,7 +153,7 @@ void roaster_fsm_start_preheat(void)
         if (s_emergency_sem != NULL) xSemaphoreTake(s_emergency_sem, 0);
         motor_set_speed(MOTOR_DUTY_MAX_POWER);
         blower_set_power(120);
-        ptc_set_power(255);
+        ptc_set_power(PTC_MAX_DUTY);
         xSemaphoreGive(s_fsm_mutex);
     }
 }
@@ -199,7 +199,7 @@ void roaster_fsm_pause_resume(void)
             if (s_system_state == SYS_STATE_PREHEATING) {
                 motor_set_speed(MOTOR_DUTY_MAX_POWER);
                 blower_set_power(120);
-                ptc_set_power(255);
+                ptc_set_power(PTC_MAX_DUTY);
             } else if (s_system_state == SYS_STATE_CHARGING) {
                 motor_set_speed(MOTOR_DUTY_MAX_POWER);
                 blower_set_power(75);
@@ -273,12 +273,20 @@ void roaster_fsm_set_mode(roast_mode_t mode)
     }
 }
 
+static uint8_t ptc_duty_from_percent(int percent)
+{
+    if (percent > PTC_MAX_PERCENT) {
+        return PTC_MAX_DUTY;
+    }
+    return (percent * 255) / 100;
+}
+
 void roaster_fsm_set_pwm(int ptc_pct, int blw_pct, int mtr_pct)
 {
     if (xSemaphoreTake(s_fsm_mutex, pdMS_TO_TICKS(100)) == pdTRUE) {
         s_current_mode = ROAST_MODE_MANUAL;
         if (ptc_pct >= 0 && ptc_pct <= 100) {
-            uint8_t d = (ptc_pct * 255) / 100;
+            uint8_t d = ptc_duty_from_percent(ptc_pct);
             ptc_set_power(d);
             s_mode_profiles[ROAST_MODE_MANUAL].ptc_duty = d;
         }
@@ -292,8 +300,8 @@ void roaster_fsm_set_pwm(int ptc_pct, int blw_pct, int mtr_pct)
             motor_set_speed(d);
             s_mode_profiles[ROAST_MODE_MANUAL].motor_duty = d;
         }
-        ESP_LOGI(TAG, ">>> Control PWM aplicado (MANUAL - PTC:%d%%, BLW:%d%%, MTR:%d%%) <<<",
-                 ptc_pct, blw_pct, mtr_pct);
+        ESP_LOGI(TAG, ">>> Control PWM manual (PTC solicitado:%d%%, tope:%d%%, BLW:%d%%, MTR:%d%%) <<<",
+                 ptc_pct, PTC_MAX_PERCENT, blw_pct, mtr_pct);
         xSemaphoreGive(s_fsm_mutex);
     }
 }
@@ -543,7 +551,7 @@ esp_err_t roaster_fsm_configure_mode(roast_mode_t mode, float target_temp,
         if (max_time_sec >= 30 && max_time_sec <= 3600)
             s_mode_profiles[mode].max_time_sec = max_time_sec;
         if (ptc_pct >= 0 && ptc_pct <= 100)
-            s_mode_profiles[mode].ptc_duty    = (ptc_pct * 255) / 100;
+            s_mode_profiles[mode].ptc_duty    = ptc_duty_from_percent(ptc_pct);
         if (blw_pct >= 0 && blw_pct <= 100)
             s_mode_profiles[mode].blower_duty = (blw_pct * 255) / 100;
         if (mtr_pct >= 0 && mtr_pct <= 100)

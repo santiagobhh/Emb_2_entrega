@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tostadora de café IoT</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css', v=2) }}">
+  <script src="{{ url_for('static', filename='dashboard.js', v=2) }}" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#resumen">Tostadora<br class="brand-break"> de café IoT</a>
+    <nav aria-label="Secciones del dashboard">
+      <a href="#resumen">Resumen</a>
+      <a href="#monitoreo">Monitoreo</a>
+      <a href="#registro">Registro</a>
+    </nav>
+  </aside>
+
+  <main class="dashboard">
+    <header class="page-header" id="resumen">
+      <h1>Resumen de tostión</h1>
+      <div class="web-status" aria-live="polite">
+        <strong id="estado-web" class="neutral">Conectando…</strong>
+        <span id="ultima-actualizacion"></span>
+      </div>
+    </header>
+    <div id="panel"><p class="card">Esperando una muestra del ESP32.</p></div>
+
+    <section class="card chart-card" id="monitoreo" aria-labelledby="titulo-grafica">
+      <div class="section-heading">
+        <h2 id="titulo-grafica">Temperaturas</h2>
+        <div class="legend">
+          <span class="legend-chamber">Cámara</span>
+          <span class="legend-ambient">Ambiente</span>
+        </div>
+      </div>
+      <canvas id="grafica" width="800" height="255" role="img"
+              aria-label="Temperatura de cámara y ambiente en grados Celsius por hora de captura"></canvas>
+    </section>
+
+    <div class="records" id="registro">
+      <section class="card" aria-labelledby="titulo-muestras">
+        <h2 id="titulo-muestras">Últimas 50 muestras</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="titulo-muestras">
+          <table>
+            <thead><tr><th>Hora de captura</th><th>Secuencia</th><th>Estado</th><th>Cámara (°C)</th>
+              <th>Ambiente (°C)</th><th>Humedad (%)</th><th>Presión (hPa)</th></tr></thead>
+            <tbody id="muestras"></tbody>
+          </table>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="titulo-eventos">
+        <h2 id="titulo-eventos">Eventos recientes</h2>
+        <div class="table-wrap" tabindex="0" role="region" aria-labelledby="titulo-eventos">
+          <table>
+            <thead><tr><th>Hora de captura</th><th>Evento</th><th>Estado</th><th>Cámara (°C)</th></tr></thead>
+            <tbody id="eventos"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

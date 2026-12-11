@@ -37,9 +37,9 @@ void blower_set_power(uint8_t duty);
 void motor_set_speed(uint8_t duty);
 
 /**
- * @brief Comanda la resistencia PTC aplicando rampa Soft-Start e interbloqueo con el blower.
- * @param target_duty Ciclo de trabajo objetivo (0..255). Se restringe a un máximo seguro de 128 (50%).
- * @return true si la potencia fue aceptada, false si fue rechazada por interbloqueo (soplador apagado).
+ * @brief Aplica el PWM del calefactor PTC con el techo PTC_MAX_DUTY (40%).
+ * @param target_duty Ciclo de trabajo solicitado (0..255).
+ * @return true tras actualizar el PWM y registrar el duty limitado.
  */
 bool ptc_set_power(uint8_t target_duty);
 

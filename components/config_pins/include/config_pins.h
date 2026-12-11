@@ -105,6 +105,8 @@ extern "C" {
 #define TIMER_PTC                   LEDC_TIMER_2
 #define FREQ_PTC_HZ                 1000
 #define CH_PTC                      LEDC_CHANNEL_3
+#define PTC_MAX_PERCENT             40
+#define PTC_MAX_DUTY                ((PTC_MAX_PERCENT * 255) / 100) ///< Techo PWM de 8 bits
 /** @} */
 
 #ifdef __cplusplus

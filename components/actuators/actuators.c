@@ -181,6 +181,10 @@ void motor_set_speed(uint8_t duty)
 
 bool ptc_set_power(uint8_t target_duty)
 {
+    if (target_duty > PTC_MAX_DUTY) {
+        target_duty = PTC_MAX_DUTY;
+    }
+
     ledc_set_duty(PWM_MODE, CH_PTC, target_duty);
     ledc_update_duty(PWM_MODE, CH_PTC);
     if (s_act_mutex != NULL && xSemaphoreTake(s_act_mutex, pdMS_TO_TICKS(5)) == pdTRUE) {

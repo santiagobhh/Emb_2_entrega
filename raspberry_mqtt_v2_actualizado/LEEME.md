@@ -4,9 +4,9 @@ La entrega final incorpora el receptor y el publicador persistente. Usa la [guí
 
 ## Archivos que deben aplicarse
 
-En la Raspberry, guarda una copia del `app.py` activo. Copia el [app.py actualizado](app.py) de esta carpeta sobre el `app.py` que ejecuta el dashboard. La plantilla HTML está integrada en ese archivo. Reinicia únicamente el servicio o proceso que sirve el dashboard y recarga la página. Conserva su directorio de trabajo y su entorno actual.
+En la Raspberry, guarda una copia de los archivos activos del dashboard. Copia [app.py](app.py), los archivos de `templates/` y los de `static/` a la carpeta que ejecuta el dashboard. Reinicia únicamente el servicio o proceso que sirve el dashboard y recarga la página. Conserva su directorio de trabajo y su entorno actual.
 
-El receptor, el validador, el esquema y las consultas del paquete original ya guardan y exponen los campos del proceso. Conserva `subscriber.py`, `mqtt_v2.py`, `schema.sql`, `consultas.py`, la base y la configuración MQTT. El dashboard conserva sus rutas y recibe los mismos argumentos de entorno.
+El receptor, el validador, el esquema y las consultas del paquete original ya guardan y exponen los campos del proceso. Conserva `subscriber.py`, `mqtt_v2.py`, `schema.sql`, `consultas.py`, la base y la configuración MQTT. El dashboard conserva las rutas de consulta y se limita a mostrar el estado reportado.
 
 Para aplicar también la corrección de fase en pausa y la captura inmediata de transiciones, flashea manualmente la aplicación ESP32 compilada en este proyecto. Puedes actualizar el dashboard primero. Las muestras históricas mantienen los valores que traían al generarse.
 

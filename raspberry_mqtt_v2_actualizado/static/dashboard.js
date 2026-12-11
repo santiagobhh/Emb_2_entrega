@@ -4,16 +4,18 @@ const limite = 50;
 let desdeId = 0;
 let muestras = [];
 let consultando = false;
-const hora = ts => ts > 0 ? new Date(ts * 1000).toLocaleString() : 'Sin hora';
+const hora = ts => ts > 0 ? new Date(ts * 1000).toLocaleString('es-CO') : 'Sin hora';
 
 function tabla(id, filas, mensaje) {
   const destino = document.getElementById(id);
   const fragmento = document.createDocumentFragment();
+  const columnas = destino.closest('table').tHead.rows[0].cells.length;
   for (const valores of filas.length ? filas : [[mensaje]]) {
     const fila = document.createElement('tr');
     for (const valor of valores) {
       const celda = document.createElement('td');
       celda.textContent = valor ?? '—';
+      if (!filas.length) celda.colSpan = columnas;
       fila.append(celda);
     }
     fragmento.append(fila);
@@ -24,11 +26,17 @@ function tabla(id, filas, mensaje) {
 function grafica() {
   const canvas = document.getElementById('grafica');
   const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.fillStyle = '#eee';
-  ctx.font = '14px sans-serif';
+  const ancho = canvas.clientWidth;
+  const alto = canvas.clientHeight;
+  if (!ctx || ancho < 100 || alto < 50) return;
+  const escala = window.devicePixelRatio || 1;
+  canvas.width = Math.round(ancho * escala);
+  canvas.height = Math.round(alto * escala);
+  ctx.setTransform(escala, 0, 0, escala, 0, 0);
+  ctx.fillStyle = '#506174';
+  ctx.font = '12px system-ui, sans-serif';
   const serie = muestras.filter(m => m.ts_origen > 0).reverse();
-  const campos = [['temp_c', '#ff8398'], ['temp_amb_c', '#7ccee7']];
+  const campos = [['temp_c', '#b44633'], ['temp_amb_c', '#166d9d']];
   const valores = serie.flatMap(m => campos.map(([campo]) => m[campo])).filter(Number.isFinite);
   if (!valores.length) {
     ctx.fillText('Sin temperaturas con hora válida', 20, 30);
@@ -38,19 +46,24 @@ function grafica() {
   const max = Math.max(...valores) + 1;
   const inicio = serie[0].ts_origen;
   const fin = serie.at(-1).ts_origen;
-  const x = t => 65 + 700 * (t - inicio) / Math.max(1, fin - inicio);
-  const y = v => 185 - 155 * (v - min) / (max - min);
-  ctx.strokeStyle = '#626682';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(65, 25);
-  ctx.lineTo(65, 185);
-  ctx.lineTo(766, 185);
-  ctx.stroke();
-  ctx.fillText(max.toFixed(1) + ' °C', 4, 30);
-  ctx.fillText(min.toFixed(1) + ' °C', 4, 185);
-  ctx.fillText(new Date(inicio * 1000).toLocaleTimeString(), 66, 216);
-  if (fin !== inicio) ctx.fillText(new Date(fin * 1000).toLocaleTimeString(), 660, 216);
+  const izquierda = 61;
+  const derecha = ancho - 12;
+  const base = alto - 29;
+  const x = t => izquierda + (derecha - izquierda) * (t - inicio) / Math.max(1, fin - inicio);
+  const y = v => base - (base - 23) * (v - min) / (max - min);
+  ctx.strokeStyle = '#dce4ec';
+  for (let nivel = 0; nivel <= 4; nivel++) {
+    const valor = min + (max - min) * nivel / 4;
+    const py = y(valor);
+    ctx.beginPath();
+    ctx.moveTo(izquierda, py);
+    ctx.lineTo(derecha, py);
+    ctx.stroke();
+    ctx.fillText(valor.toFixed(1) + ' °C', 3, py + 4);
+  }
+  const horaEje = t => new Date(t * 1000).toLocaleTimeString('es-CO', {hour12: false});
+  ctx.fillText(horaEje(inicio), izquierda, alto - 8);
+  if (fin !== inicio) ctx.fillText(horaEje(fin), derecha - ctx.measureText(horaEje(fin)).width, alto - 8);
   for (const [campo, color] of campos) {
     ctx.strokeStyle = color;
     ctx.fillStyle = color;
@@ -102,23 +115,22 @@ async function actualizar() {
     estado.textContent = 'Servidor disponible';
     estado.className = 'on';
     document.getElementById('ultima-actualizacion').textContent =
-      ' · Última actualización ' + new Date().toLocaleTimeString();
+      'Última actualización ' + new Date().toLocaleTimeString('es-CO');
   } catch {
     estado.textContent = 'Sin conexión con el servidor o la base. Reintentando…';
     estado.className = 'off';
+    const banner = document.querySelector('.status-banner.live');
+    if (banner) {
+      banner.classList.replace('live', 'previous');
+      banner.querySelector('.sample-kind').textContent = 'Última muestra registrada';
+      banner.querySelector('.sample-notice').textContent = 'La vigencia no se puede confirmar.';
+    }
   } finally {
     clearTimeout(timeout);
     consultando = false;
   }
 }
 
-function cmd(comando) {
-  if (comando === 'START' && !confirm('START enciende la resistencia. ¿Continuar?')) return;
-  fetch('/comando/' + comando, {method: 'POST'})
-    .then(r => r.json())
-    .then(d => alert(d.ok ? 'Enviado: ' + comando : 'Error: ' + d.error))
-    .catch(() => alert('No se pudo contactar al servidor'));
-}
-
+new ResizeObserver(grafica).observe(document.getElementById('grafica'));
 actualizar();
 setInterval(actualizar, 5000);
