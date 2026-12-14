@@ -1,6 +1,6 @@
 # Conexiones del ESP32
 
-Asignaciones del [firmware vigente](../codigo/firmware/components/config_pins/include/config_pins.h). Los números de las tablas corresponden a GPIO, independientemente de cómo estén rotulados en la placa.
+Asignaciones del [firmware vigente](../codigo/firmware/components/config_pins/include/config_pins.h). Los números de las tablas corresponden a GPIO.
 
 ## Reloj RTC DS3231
 
@@ -99,13 +99,3 @@ Los tres pulsadores se activan al llevar la entrada a GND. GPIO 36 y 39 carecen 
 | Retorno de control del driver | Referencia de GND según la interfaz del driver |
 
 Los GPIO del motor, blower y PTC son señales de control. La alimentación y los bornes de las cargas pertenecen a sus etapas de potencia.
-
-## Consola serie
-
-| Señal de la placa | Asignación |
-|---|---|
-| `TX0` | GPIO 1, UART0 TX |
-| `RX0` | GPIO 3, UART0 RX |
-| USB de la placa | Acceso a la consola a través del puente USB–serie integrado |
-
-[Configuración UART0 del firmware](../codigo/firmware/sdkconfig#L1602) · [Referencia GPIO de Espressif](https://docs.espressif.com/projects/esp-idf/en/latest/esp32/api-reference/peripherals/gpio.html)
