@@ -18,8 +18,37 @@ La [cronología de commits y etiquetas](EVOLUCION.md) documenta el paso del prim
 
 ![Vista general de la maqueta armada](maqueta-armada.png)
 
-## Documentación del prototipo pendiente
+![Detalle del ESP32 y su cableado en la protoboard](conexiones-protoboard.jpg)
 
-- Esquema eléctrico del montaje final, con alimentación, etapa de potencia y protecciones.
-- Lista de materiales de la variante montada y documentación mecánica del tambor.
-- Registro de los ensayos físicos con fecha, versión, condiciones, mediciones y resultados observados.
+[Esquemático y mapa de conexiones GPIO](../esquematico/README.md)
+
+## Lista de materiales
+
+La tabla conserva los componentes registrados en la primera entrega e incorpora la Raspberry Pi del gateway. La celda de carga con HX711 y el INA226 corresponden al inventario de la primera entrega.
+
+| Designador | Componente | Cantidad | Tipo de material |
+|---|---|---:|---|
+| LC1 | Celda de carga de 5 kg con HX711 | 1 | Metal / Semiconductor |
+| PSU_REG | Convertidor reductor DC-DC XL4015 de 5 A | 1 | Semiconductor |
+| DRV_MOS1 | Módulo driver MOSFET optoacoplado de 600 W | 1 | Semiconductor / Metal |
+| DRV_H | Módulo driver puente H BTS7960 de 43 A | 1 | Semiconductor / Metal |
+| DRV_MOS2 | Módulo driver MOSFET D4184 PWM de 400 W | 2 | Semiconductor |
+| SRV1 | Servomotor digital MG996R con piñonería metálica | 2 | Metal / Polímero |
+| PWR_SENS | Sensor INA226 I²C de corriente y potencia | 1 | Semiconductor |
+| MOT1 | Motorreductor de 12 V, 30 RPM y 25 kg·cm | 1 | Metal / Cobre |
+| HEAT1 | Resistencia calefactora cerámica PTC de 12 V y 150 W | 1 | Cerámica / Aluminio |
+| PSU1 | Fuente de poder industrial de 12 V, 25 A y 300 W | 1 | Metal / Electrónica |
+| FAN1 | Soplador centrífugo Delta BG0903 de 12 V | 1 | Polímero / Cobre |
+| TC1 | Termocupla tipo K con módulo MAX6675 | 1 | Metal / Semiconductor |
+| RTC1 | Módulo de reloj RTC DS3231 I²C | 1 | Semiconductor |
+| SD1 | Módulo adaptador de tarjeta microSD SPI | 1 | Semiconductor |
+| MCU1 | Módulo ESP32 DevKit V1 | 2 | Semiconductor |
+| CAB1 | Cableado de potencia, señales y conectores | 1 lote | Cobre / Polímero |
+| DRV_MOS3 | Módulo driver MOSFET adicional | 1 | Semiconductor |
+| ESTR1 | Maqueta con estructura metálica y tambor giratorio | 1 | Metal / Chapa |
+| LOG1 | Envío y flete de componentes | 1 lote | Varios / Logística |
+| RPI1 | Raspberry Pi para el gateway MQTT | 1 | Electrónica |
+
+## Informe de la primera entrega
+
+[Informe de la primera entrega de octubre (PDF)](informe-entrega-1-octubre.pdf)
