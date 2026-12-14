@@ -1,15 +1,15 @@
 # Guía de sustentación · Tostadora IoT
 
-Cada apartado indica qué pide la columna **«Evidencia verificable en sustentación»**, dónde hacer la prueba y qué conservar. La guía cubre los 12 criterios de la rúbrica final. Los ensayos de continuidad se verifican desde SQLite hasta ThingSpeak.
+La guía documenta el procedimiento y las evidencias de los 12 criterios de la rúbrica final. Los ensayos de continuidad abarcan desde SQLite hasta ThingSpeak.
 
 ## Preparación
 
-- **Windows.** Abre el dashboard local (`http://IP_RASPBERRY:5000/`) en el navegador y conserva VS Code con ESP-IDF Monitor si quieres mostrar el origen de la hora. Abre otra pestaña para ThingSpeak.
-- **Raspberry.** Ejecuta los comandos marcados para la Raspberry dentro de la sesión SSH. Desde Windows o Garuda, usa `ssh USUARIO@IP_RASPBERRY`. Confirma con `hostname` que entraste a la Raspberry antes de ejecutar las pruebas. Si cambió la IP, consulta `hostname -I` en la Raspberry y actualiza las URL de la demostración.
-- **ThingSpeak.** Ten abierto tu canal y verifica que el evaluador pueda ver las gráficas. Para un canal privado, muestra **Private View** desde tu cuenta. Mantén las claves en `.env` y fuera de los archivos de evidencia.
-- **ESP32.** Déjalo encendido, en la LAN y con la hora válida del DS3231. Usa un sensor conectado para la demostración de la gráfica. Deja el calentador apagado para el ensayo de variación de temperatura.
+- **Windows.** Abrir el dashboard local (`http://IP_RASPBERRY:5000/`) y ThingSpeak en pestañas separadas. ESP-IDF Monitor permite comprobar el origen de la hora.
+- **Raspberry.** Ejecutar los comandos en una sesión SSH iniciada con `ssh USUARIO@IP_RASPBERRY` desde Windows o Garuda. Usar `hostname` para confirmar el equipo. Si cambia la dirección IP, consultar `hostname -I` y actualizar las URL.
+- **ThingSpeak.** Verificar que el evaluador tenga acceso a las gráficas. Para canales privados, abrir **Private View** con una cuenta autorizada. Mantener las claves en `.env`, fuera de la evidencia.
+- **ESP32.** Mantener el equipo encendido, conectado a la LAN y con hora válida del DS3231. Para la prueba de la gráfica se requiere un sensor con lecturas válidas. El calentador debe permanecer apagado durante el ensayo de variación de temperatura.
 
-En la Raspberry, ejecuta este bloque al empezar y después de reconectar por SSH. Los comandos de la guía usan la base `tostadora.db` de esta instalación. Si cambiaste su ubicación, ajusta `DB`.
+Ejecutar el siguiente bloque en la Raspberry al iniciar la sesión SSH y tras reconectar. Si la base de datos no está en `tostadora.db`, ajustar `DB` a su ubicación.
 
 ```bash
 cd ~/Emb_2_entrega/raspberry_mqtt_v2_actualizado
@@ -23,21 +23,21 @@ sqlite3 -readonly -header -column "$DB" "
   ORDER BY ts_origen DESC LIMIT 5;"
 ```
 
-Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` identifica el DS3231. `ts_origen` es la hora de adquisición y `ts_recepcion` es la hora en que la Raspberry recibió la muestra. Para los conteos, usa UTC y conserva la primera y última secuencia de cada ensayo.
+Comprobar que avanzan las secuencias y las horas de origen. `ts_fuente=rtc` identifica el DS3231. `ts_origen` es la hora de adquisición y `ts_recepcion` es la hora en que la Raspberry recibió la muestra. Para los conteos, utilizar UTC y registrar la primera y última secuencia de cada ensayo.
 
 ## W1 · Servidor web y API de datos · 8 puntos
 
 **Evidencia pedida.** Abrir el dashboard desde otro equipo de la LAN, llamar al endpoint con `curl` y mostrar la consulta del código.
 
-1. **Windows.** Abre el dashboard y muestra en PowerShell una primera consulta de la API. Copia el número de `siguiente_id`, espera unos segundos y úsalo como `desde_id` en la segunda.
+1. **Windows.** Abrir el dashboard y ejecutar una primera consulta de la API en PowerShell. Después de unos segundos, usar el `siguiente_id` de la primera respuesta como `desde_id` en la segunda consulta.
 
    ```powershell
    curl.exe -fsS "http://IP_RASPBERRY:5000/api/datos?desde_id=0"
    curl.exe -fsS "http://IP_RASPBERRY:5000/api/datos?desde_id=REEMPLAZA_POR_EL_SIGUIENTE_ID"
    ```
 
-2. **VS Code.** Abre `raspberry_mqtt_v2_actualizado/app.py`. Muestra `get_db()`, que abre SQLite con `mode=ro` y timeout de 1 s. En `api_datos()`, enseña los parámetros `device_id=?` e `id>?` y los valores que se pasan por separado. Muestra también el manejador que devuelve HTTP 503 si SQLite está temporalmente indisponible.
-3. **Raspberry.** Comprueba WAL y ejecuta la prueba de escritorio que cubre base indisponible e incrementos. El aviso por base indisponible es esperado en esa prueba.
+2. **VS Code.** En `raspberry_mqtt_v2_actualizado/app.py`, identificar `get_db()`, que abre SQLite con `mode=ro` y un timeout de 1 s. En `api_datos()`, identificar los parámetros `device_id=?` e `id>?` y los valores que se pasan por separado. El manejador de errores devuelve HTTP 503 si SQLite está temporalmente indisponible.
+3. **Raspberry.** Comprobar WAL y ejecutar la prueba de escritorio que cubre la indisponibilidad de la base y las consultas incrementales. El aviso de base indisponible forma parte de esa prueba.
 
    ```bash
    cd ~/Emb_2_entrega/raspberry_mqtt_v2_actualizado &&
@@ -48,26 +48,26 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
      .venv/bin/python -m unittest -v test_gateway.GatewayTests.test_api_closed_open_and_incremental
    ```
 
-   La salida debe mostrar el nombre de tu Raspberry y la ruta de `Emb_2_entrega/raspberry_mqtt_v2_actualizado` dentro de tu carpeta de usuario. Si una consulta ejecutada desde Garuda muestra `delete`, ese resultado corresponde a la base que abriste allí. El ensayo usa la base de la Raspberry. Desde otra carpeta, Python puede devolver `No module named 'test_gateway'`.
+   La salida debe identificar la Raspberry y la carpeta `Emb_2_entrega/raspberry_mqtt_v2_actualizado` dentro del directorio del usuario SSH. Si una consulta en Garuda devuelve `delete`, el resultado corresponde a la base abierta en ese equipo. Desde otra carpeta, Python puede devolver `No module named 'test_gateway'`.
 
-**Guarda** una captura del dashboard abierto desde Windows, las dos consultas y el resultado `wal`.
+**Evidencia.** Captura del dashboard abierto desde Windows, salida de las dos consultas y resultado `wal`.
 
 ## W2 · Tabla y gráfica cada 5 segundos · 12 puntos
 
 **Evidencia pedida.** Mostrar peticiones cada 5 s en DevTools y una fila nueva que aparezca en la tabla y en la gráfica dentro del siguiente ciclo.
 
-1. **Windows.** Abre el dashboard, pulsa **F12 → Red**, activa **Conservar registro** y filtra por `api/datos`. Deja la pestaña visible. Observa tres o más peticiones, el cambio de `desde_id` y los ID nuevos en la pestaña **Respuesta** de cada petición.
-2. **ESP32.** Genera una muestra real. Con el calentador apagado, sujeta unos segundos la punta de la termocupla con la mano. Si vas a mostrar la serie ambiental, comprueba que el sensor ambiental esté entregando datos válidos.
-3. **Windows.** Señala la nueva `seq`, la hora de la fila, el punto correspondiente en la gráfica y el indicador de última actualización. Mide desde que la fila ya está disponible en la API hasta que aparece en pantalla. El periodo de sondeo es 5 s y el sensor tiene su propia cadencia de adquisición.
+1. **Windows.** Abrir el dashboard y entrar a **F12 → Red**. Activar **Conservar registro**, filtrar por `api/datos` y mantener la pestaña visible. Registrar al menos tres peticiones, el cambio de `desde_id` y los ID nuevos en **Respuesta**.
+2. **ESP32.** Generar una muestra real. Con el calentador apagado, sostener unos segundos la punta de la termocupla con la mano. Para demostrar la serie ambiental, comprobar que el sensor entregue datos válidos.
+3. **Windows.** Identificar la nueva `seq`, la hora de su fila, el punto en la gráfica y el indicador de última actualización. Medir el tiempo entre la disponibilidad de la fila en la API y su aparición en pantalla. El sondeo ocurre cada 5 s y la adquisición del sensor tiene su propia cadencia.
 
-**Guarda** un video corto o capturas donde se vean Red, tabla y gráfica. En `static/dashboard.js`, `actualizar()` y `setInterval(actualizar, 5000)` son la referencia de código.
+**Evidencia.** Video o capturas de la pestaña Red, la tabla y la gráfica. En `static/dashboard.js`, `actualizar()` y `setInterval(actualizar, 5000)` implementan el sondeo.
 
 ## W3 · Robustez de la interfaz · 5 puntos
 
 **Evidencia pedida.** Detener el servidor web 15 s y relanzarlo con la página abierta.
 
-1. **Windows.** Deja el dashboard y **F12 → Consola** abiertos.
-2. **Raspberry.** Detén únicamente el servicio web y vuelve a iniciarlo.
+1. **Windows.** Mantener abiertos el dashboard y **F12 → Consola**.
+2. **Raspberry.** Detener únicamente el servicio web y volver a iniciarlo.
 
    ```bash
    sudo -v
@@ -77,15 +77,15 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
    systemctl is-active tostadora-dashboard tostadora-receptor
    ```
 
-3. **Windows.** Durante el corte debe aparecer **«Sin conexión con el servidor o la base. Reintentando…»**. Al volver Flask debe aparecer **«Servidor disponible»** y avanzar las filas sin recargar. Con datos suficientes, muestra el límite de 50 filas. DevTools puede registrar peticiones de red fallidas durante el corte. Comprueba que el código JavaScript siga ejecutándose sin excepciones sin manejar.
+3. **Windows.** Durante el corte debe aparecer **«Sin conexión con el servidor o la base. Reintentando…»**. Al volver Flask, debe aparecer **«Servidor disponible»** y las filas deben volver a avanzar sin recargar. Con datos suficientes, comprobar el límite de 50 filas. DevTools puede registrar peticiones fallidas durante el corte. Comprobar que JavaScript siga ejecutándose sin excepciones sin manejar.
 
-**Guarda** capturas de la página durante el corte y después, junto con las dos líneas `active`.
+**Evidencia.** Capturas de la página durante el corte y después, junto con las dos líneas `active`.
 
 ## T1 · Configuración del canal ThingSpeak · 5 puntos
 
 **Evidencia pedida.** Mostrar el canal en vivo, la configuración y que la Write API Key queda fuera del repositorio.
 
-1. **ThingSpeak.** Abre **Channel Settings** y comprueba este orden. Luego muestra las gráficas en **Private View** o la vista que habilitaste para el evaluador.
+1. **ThingSpeak.** Verificar el orden de los campos en **Channel Settings** y presentar las gráficas en **Private View** o en la vista habilitada para el evaluador.
 
    | Campo | Etiqueta y unidad |
    |---|---|
@@ -98,7 +98,7 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
    | 7 | Potencia estimada (W) |
    | 8 | Tiempo transcurrido (s) |
 
-2. **Raspberry.** Muestra las variables con las claves ocultas.
+2. **Raspberry.** Mostrar las variables con los valores de las claves ocultos.
 
    ```bash
    grep -E '^THINGSPEAK_(CHANNEL_ID|WRITE_KEY|READ_KEY)=' .env |
@@ -106,7 +106,7 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
    stat -c 'Permisos %a · %n' .env
    ```
 
-3. **VS Code.** En la copia Git donde tengas `.git`, muestra el ejemplo de configuración y las reglas de exclusión. Estos comandos se ejecutan en **la raíz de esa copia**, fuera de la sesión SSH si el checkout está en Windows.
+3. **VS Code.** Mostrar el ejemplo de configuración y las reglas de exclusión. Ejecutar estos comandos desde la raíz del checkout que contiene `.git`.
 
    ```text
    git check-ignore -v raspberry_mqtt_v2_actualizado/.env
@@ -114,41 +114,41 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
    git grep -n "THINGSPEAK_WRITE_KEY" -- raspberry_mqtt_v2_actualizado
    ```
 
-   Debe aparecer `.env.example` entre los archivos versionados. En el código, muestra `os.getenv("THINGSPEAK_WRITE_KEY")` en `thingspeak_publisher.py`. Si el evaluador pide buscar el valor exacto de la clave, hazlo en privado para preservar la credencial.
+   `.env.example` debe aparecer entre los archivos versionados. En `thingspeak_publisher.py`, `os.getenv("THINGSPEAK_WRITE_KEY")` carga la clave desde el entorno. La comprobación de un valor de credencial debe realizarse en privado.
 
-**Guarda** la captura de las gráficas y la salida de configuración con las claves ocultas.
+**Evidencia.** Captura de las gráficas y salida de configuración con las claves ocultas.
 
 ## T2 · Cliente de publicación · 10 puntos
 
 **Evidencia pedida.** Mostrar el log de respuestas del publicador y demostrar que, sin Internet, MQTT y SQLite siguen funcionando.
 
-1. **Raspberry, terminal SSH 1.** Abre el log del publicador. Busca `Lote aceptado (... tramas), pendiente de cotejo remoto` y `Confirmadas por lectura: ...`. Usa las horas de dos lotes aceptados consecutivos para mostrar el intervalo de al menos 15 s cuando haya backlog.
+1. **Raspberry, terminal SSH 1.** Consultar el registro del publicador y localizar `Lote aceptado (... tramas), pendiente de cotejo remoto` y `Confirmadas por lectura: ...`. Con registros pendientes, las horas de dos lotes consecutivos permiten comprobar el intervalo mínimo de 15 s.
 
    ```bash
    journalctl -u tostadora-thingspeak -n 30 --no-pager -o short-iso
    journalctl -u tostadora-thingspeak -f -o short-iso
    ```
 
-2. **Raspberry, terminal SSH 2.** Abre el log del receptor. Durante P2 deja ambas terminales visibles. El publicador debe mostrar un error de conectividad y `Reintento en ... s`. El receptor debe seguir mostrando `[TELEM]`.
+2. **Raspberry, terminal SSH 2.** Consultar el registro del receptor. Durante P2, mantener ambas terminales visibles. El publicador debe registrar el error de conectividad y `Reintento en ... s`. El receptor debe seguir registrando `[TELEM]`.
 
    ```bash
    journalctl -u tostadora-receptor -f -o short-iso
    ```
 
-3. **VS Code y Raspberry.** En `thingspeak_publisher.py`, muestra `ThingSpeak.request()` y `send()` para HTTPS, timeout, manejo de HTTP 200/202, rechazo con valor 0, HTTP 401 y 429. Los éxitos del log se resumen como lote aceptado o confirmación por lectura. Para enseñar las respuestas específicas, ejecuta esta prueba de escritorio y abre su código.
+3. **VS Code y Raspberry.** En `thingspeak_publisher.py`, revisar `ThingSpeak.request()` y `send()` para HTTPS, timeout y manejo de HTTP 200/202, rechazo con valor 0, HTTP 401 y 429. El registro resume los éxitos como lote aceptado o confirmación por lectura. La prueba de escritorio permite mostrar las respuestas específicas.
 
    ```bash
    .venv/bin/python -m unittest -v test_gateway.GatewayTests.test_thing_speak_responses
    systemctl show -p Id,MainPID tostadora-receptor tostadora-thingspeak
    ```
 
-**Guarda** los logs con hora, el resultado de la prueba de escritorio y dos PID distintos. Sal de cada vista en vivo con **Ctrl+C**.
+**Evidencia.** Registros con hora, resultado de la prueba de escritorio y dos PID distintos. **Ctrl+C** cierra cada vista en vivo.
 
 ## T3 · Fidelidad de los datos publicados · 10 puntos
 
 **Evidencia pedida.** Comparar cinco registros al azar con un `SELECT` en SQLite y el CSV exportado del canal.
 
-1. **Raspberry.** Carga la configuración para filtrar por tu canal. Elige al azar cinco registros confirmados de la última hora que tengan al menos una medición válida de temperatura o ambiente. Si aparecen menos de cinco, conecta un sensor, verifica su lectura y deja que se publiquen suficientes muestras.
+1. **Raspberry.** Cargar la configuración y seleccionar al azar cinco registros confirmados de la última hora con al menos una medición válida de temperatura o ambiente. Si hay menos de cinco, conectar un sensor, comprobar su lectura y esperar a que se publiquen suficientes muestras.
 
    ```bash
    set -a
@@ -169,16 +169,16 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
      ORDER BY random() LIMIT 5;" | tee evidencia/T3_sqlite_5_muestras.csv
    ```
 
-2. **ThingSpeak.** En el canal entra a **Data Import / Export**. Selecciona **UTC** en la exportación y pulsa **Download**. Busca en ese CSV las cinco identidades `tostadora-01:SEQ` de la columna `status`.
-3. **Windows.** Muestra ambos CSV lado a lado. Para cada identidad, comprueba que existe una sola fila en el CSV del canal, que `created_at` coincide con el UTC de origen y que los valores de `field1` a `field8` coinciden cuando están disponibles. Una celda vacía representa una medición ausente. Explica que el publicador agrupa muestras en lotes para conservar los valores individuales.
+2. **ThingSpeak.** En **Data Import / Export**, seleccionar UTC y descargar el CSV. Localizar las cinco identidades `tostadora-01:SEQ` de la columna `status`.
+3. **Windows.** Comparar los dos CSV. Para cada identidad debe existir una sola fila en el canal. `created_at` debe coincidir con el UTC de origen, al igual que los valores de `field1` a `field8` cuando estén disponibles. Las celdas vacías representan mediciones ausentes. La publicación por lotes conserva los valores individuales.
 
-**Guarda** los dos CSV. El exportado por ThingSpeak puede mostrar un formato de fecha distinto con el mismo UTC. [Exportación CSV de ThingSpeak](https://www.mathworks.com/help/thingspeak/channel-data-import.html)
+**Evidencia.** Ambos CSV. El archivo de ThingSpeak puede mostrar un formato de fecha distinto para el mismo UTC. [Exportación CSV de ThingSpeak](https://www.mathworks.com/help/thingspeak/channel-data-import.html)
 
 ## P1 · Registro persistente de pendientes · 12 puntos
 
 **Evidencia pedida.** Mostrar la tabla de control y la línea que la actualiza tras el cotejo remoto.
 
-1. **Raspberry.** Carga `.env` como en T3 y ejecuta esta consulta antes, durante y después de P2. También muestra el esquema de la tabla.
+1. **Raspberry.** Cargar `.env` según T3 y ejecutar la consulta antes, durante y después de P2. Presentar también el esquema de la tabla.
 
    ```bash
    sqlite3 -readonly "$DB" '.schema thingspeak_entregas'
@@ -195,17 +195,17 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
      GROUP BY estado_nube;"
    ```
 
-2. **VS Code.** En `thingspeak_publisher.py`, muestra `pending()` y `cycle()`. En `cycle()`, señala la comparación de `status` y valores, la decisión `confirmado` con `entry_id` y el `INSERT INTO thingspeak_entregas` dentro de la transacción. El registro con hora válida permanece pendiente mientras no tenga una entrada de control. Un conflicto y una fila sin hora válida se reportan aparte.
+2. **VS Code.** Revisar `pending()` y `cycle()` en `thingspeak_publisher.py`. En `cycle()`, identificar la comparación de `status` y valores, la decisión `confirmado` con `entry_id` y el `INSERT INTO thingspeak_entregas` dentro de la transacción. El registro con hora válida permanece pendiente hasta que se crea la entrada de control. Los conflictos y las filas sin hora válida se contabilizan por separado.
 
-**Guarda** los conteos de antes, durante el corte y después del drenaje, junto con la captura del código. Un PUBACK del ESP32 acredita recepción por Mosquitto. El `entry_id` verificado acredita la entrega en ThingSpeak.
+**Evidencia.** Conteos antes, durante y después del corte, junto con una captura del código. El PUBACK acredita recepción por Mosquitto. El `entry_id` cotejado acredita la entrega en ThingSpeak.
 
 ## P2 · Recuperación tras perder Internet · 10 puntos
 
 **Evidencia pedida.** Cortar solo Internet durante **5 minutos**, mantener la LAN y demostrar la recuperación automática.
 
-1. **Raspberry.** Antes de empezar, deja que drene la cola anterior, confirma que el reloj del ESP32 está en hora y abre los dos logs de T2.
-2. **Router o punto de acceso.** Corta la salida WAN conservando el Wi-Fi/LAN. Si usas un hotspot, confirma antes que puedas desactivar los datos móviles conservando la comunicación local entre los equipos. Mantén Mosquitto, el ESP32 y Flask activos.
-3. **Raspberry.** Anota el inicio inmediatamente al cortar. Comprueba durante los 5 minutos que falla el acceso externo mientras el dashboard local responde.
+1. **Raspberry.** Esperar a que se vacíe la cola previa, comprobar la hora del ESP32 y abrir los dos registros de T2.
+2. **Router o punto de acceso.** Cortar el enlace WAN manteniendo la LAN activa. Si se utiliza un punto de acceso móvil, verificar antes que desactivar los datos móviles conserve la comunicación local. Mantener Mosquitto, el ESP32 y Flask activos.
+3. **Raspberry.** Registrar el comienzo del corte y comprobar durante los 5 minutos que falla el acceso externo mientras el dashboard local responde.
 
    ```bash
    date +%s > evidencia/P2_inicio_epoch.txt
@@ -215,7 +215,7 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
      printf 'API local disponible\n'
    ```
 
-4. A los 300 s, restablece Internet. Anota el momento de restauración y comprueba que el publicador vuelve a aceptar lotes y confirmarlos **sin reiniciarlo**. El backoff puede demorar el primer reintento. Conserva ambos logs del intervalo.
+4. Restablecer Internet a los 300 s y registrar la hora. Comprobar que el publicador vuelve a aceptar y confirmar lotes tras el intervalo de reintento, sin reiniciar el proceso. Conservar los dos registros del intervalo.
 
    ```bash
    date +%s > evidencia/P2_restaurado_epoch.txt
@@ -228,22 +228,22 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
      tee evidencia/P2_receptor.log
    ```
 
-5. **VS Code.** En `thingspeak_publisher.py` muestra `BATCH_LIMIT = 960`, `INTERVAL_S = 15`, `ORDER BY t.ts_origen, t.seq` y la construcción de `created_at` a partir de `ts_origen`. Haz el conteo de I1 para este ensayo.
+5. **VS Code.** En `thingspeak_publisher.py`, identificar `BATCH_LIMIT = 960`, `INTERVAL_S = 15`, `ORDER BY t.ts_origen, t.seq` y la construcción de `created_at` a partir de `ts_origen`. Aplicar el conteo de I1.
 
-**Guarda** hora de inicio y de restauración, logs de reintento y confirmación, duración y CSV de I1.
+**Evidencia.** Hora de inicio y restauración, registros de reintento y confirmación, duración y CSV de I1.
 
 ## P3 · Recuperación tras apagar la Raspberry · 8 puntos
 
 **Evidencia pedida.** Cortar físicamente la alimentación de la Raspberry con pendientes, relanzar según la documentación y probar integridad y continuidad.
 
-1. **Raspberry.** Antes del ensayo, haz un respaldo consistente. Usa el tiempo de un ensayo nuevo, con Internet cortado y la LAN activa como en P2.
+1. **Raspberry.** Realizar un respaldo consistente antes de iniciar un ensayo independiente, con Internet interrumpido y la LAN activa según P2.
 
    ```bash
    sqlite3 "$DB" ".backup evidencia/tostadora-antes-P3.db"
    date +%s > evidencia/P3_inicio_epoch.txt
    ```
 
-2. Deja acumular un grupo de pendientes. En la Raspberry, carga `.env` como en T3. Inmediatamente antes de cortar la alimentación, ejecuta este bloque. Guarda una copia de `P3_antes.csv` fuera de la Raspberry o conserva la salida que imprime `tee`.
+2. Esperar a que se acumulen pendientes y cargar `.env` en la Raspberry según T3. Ejecutar el bloque inmediatamente antes del corte de alimentación. Conservar `P3_antes.csv` fuera de la Raspberry o registrar la salida de `tee`.
 
    ```bash
    INICIO=$(cat evidencia/P3_inicio_epoch.txt)
@@ -259,25 +259,25 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
      ORDER BY t.seq;" | tee evidencia/P3_antes.csv
    ```
 
-3. Deja el ESP32 alimentado por separado. Desconecta físicamente la alimentación de la Raspberry durante el ensayo y vuelve a conectarla **manteniendo Internet cortado al inicio**. Si quieres mostrar la condición sin hora de red, registra `date -u` y `timedatectl show -p NTPSynchronized` al entrar. Conserva la condición real observada del reloj de la Raspberry.
-4. **Raspberry, después del arranque.** Vuelve a ejecutar el bloque de preparación. Verifica integridad y WAL. Los servicios instalados arrancan automáticamente. Para mostrar el relanzamiento manual, sigue I2 con el evaluador.
+3. Mantener el ESP32 alimentado por separado. Cortar físicamente la alimentación de la Raspberry y volver a conectarla con Internet aún interrumpido. Para documentar el estado de la sincronización horaria, registrar las salidas de `date -u` y `timedatectl show -p NTPSynchronized` al iniciar sesión.
+4. **Raspberry, después del arranque.** Volver a ejecutar el bloque de preparación y comprobar integridad y WAL. Los servicios instalados arrancan automáticamente. Para la demostración del relanzamiento manual, aplicar I2.
 
    ```bash
    sqlite3 -readonly "$DB" 'PRAGMA integrity_check; PRAGMA journal_mode;'
    systemctl is-active mosquitto tostadora-receptor tostadora-dashboard tostadora-thingspeak
    ```
 
-5. Restituye Internet y anota `date +%s > evidencia/P3_restaurado_epoch.txt`. Espera confirmaciones. Usa como intervalo el primer y último `seq` de `P3_antes.csv` para ejecutar el cotejo de I1. Compara las identidades **exactas** de ese CSV con las coincidencias del verificador. Deben seguir todas y conservar la hora de origen. Si el intervalo contiene otras filas, informa las identidades del CSV original por separado.
-6. **VS Code.** Muestra `PRAGMA synchronous=FULL` y la transacción de confirmaciones en `thingspeak_publisher.py`. En `schema.sql` muestra WAL y las claves de unicidad.
+5. Restituir Internet, registrar la hora con `date +%s > evidencia/P3_restaurado_epoch.txt` y esperar las confirmaciones. Aplicar I1 al intervalo delimitado por la primera y la última `seq` de `P3_antes.csv`. Los registros identificados antes del corte deben conservar su hora de origen. Si el intervalo incluye otras filas, informar por separado las identidades del CSV original.
+6. **VS Code.** Identificar `PRAGMA synchronous=FULL` y la transacción de confirmaciones en `thingspeak_publisher.py`, así como WAL y las claves de unicidad en `schema.sql`.
 
-**Guarda** respaldo, lista anterior al apagado, evidencia del corte físico, salida `ok` y `wal`, y evidencia de entrega de las mismas filas tras recuperar Internet.
+**Evidencia.** Respaldo, lista anterior al apagado, registro del corte físico, salida `ok` y `wal`, y cotejo posterior de las mismas filas.
 
 ## P4 · Operación local sin Internet · 5 puntos
 
 **Evidencia pedida.** Mostrar la tabla actualizándose cada 5 s y el número de pendientes mientras la Raspberry sigue aislada de Internet.
 
-1. Durante los cinco minutos de P2, **Windows**, deja el dashboard abierto con **F12 → Red**. Señala dos secuencias distintas que aparezcan durante el corte y cómo aumenta **pendientes de publicar**.
-2. **Raspberry.** Ejecuta la consulta de P1 al principio y al final del corte. Muestra además las últimas filas guardadas.
+1. **Windows.** Mantener abierto el dashboard con **F12 → Red** durante los cinco minutos de P2. Registrar dos secuencias distintas del intervalo y el incremento del contador **pendientes de publicar**.
+2. **Raspberry.** Ejecutar la consulta P1 al comienzo y al final del corte. Mostrar también las últimas filas almacenadas.
 
    ```bash
    sqlite3 -readonly -header -column "$DB" "
@@ -286,13 +286,13 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
      ORDER BY id DESC LIMIT 5;"
    ```
 
-**Guarda** una captura o video que muestre la actualización local, el contador y la falla de acceso a ThingSpeak comprobada en P2.
+**Evidencia.** Captura o video de la actualización local y el contador, junto con la falla de acceso a ThingSpeak comprobada en P2.
 
 ## I1 · Continuidad extremo a extremo · 8 puntos
 
 **Evidencia pedida.** Mostrar una tabla de resultados y un conteo en vivo de SQLite contra el canal, con tiempo de recuperación, para P2 y P3.
 
-1. **Raspberry, ensayo P2.** Obtén el conteo y las secuencias con hora de origen dentro de la ventana del corte. Espera una cantidad cercana a 150 muestras para 300 s a una cadencia de 2 s. Usa el conteo observado y explica cualquier diferencia.
+1. **Raspberry, ensayo P2.** Obtener el conteo y las secuencias con hora de origen dentro del intervalo. Una cadencia de 2 s durante 300 s produce cerca de 150 muestras. Registrar el conteo observado y las diferencias.
 
    ```bash
    INICIO=$(cat evidencia/P2_inicio_epoch.txt)
@@ -304,7 +304,7 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
        AND ts_origen >= $INICIO AND ts_origen < $FIN;"
    ```
 
-2. Carga `.env` como en T3. Sustituye los dos valores en mayúscula por las secuencias impresas y ejecuta el verificador. Este consulta el canal y guarda las coincidencias por identidad, fecha y valores. Repite hasta que ambos conteos coincidan o documenta los faltantes.
+2. Cargar `.env` según T3. Sustituir los dos marcadores en mayúsculas por las secuencias obtenidas y ejecutar el verificador. Este consulta el canal y guarda coincidencias por identidad, fecha y valores. Repetir el cotejo hasta que coincidan los conteos o documentar los faltantes.
 
    ```bash
    .venv/bin/python verificar_integracion.py PRIMERA_SEQ ULTIMA_SEQ \
@@ -312,7 +312,7 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
      --csv evidencia/I1_corte_internet.csv
    ```
 
-3. **Raspberry, ensayo P3.** Repite con las secuencias de `P3_antes.csv` y su propia hora de restauración. Si la hora de la Raspberry estaba desajustada al volver Internet, anota la restauración con una referencia UTC confiable y usa ese epoch para calcular el tiempo. La consulta de P3 ya dejó el CSV ordenado por secuencia. Este bloque lee sus extremos y ejecuta el cotejo.
+3. **Raspberry, ensayo P3.** Repetir con las secuencias de `P3_antes.csv` y la hora de restitución de su conexión. Si el reloj de la Raspberry estaba desajustado al restaurar Internet, registrar el epoch desde una referencia UTC confiable. El bloque toma la primera y la última secuencia del CSV para el cotejo.
 
    ```bash
    if [ "$(wc -l < evidencia/P3_antes.csv)" -gt 1 ]; then
@@ -326,7 +326,7 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
    fi
    ```
 
-4. Para ambos ensayos, coteja las poblaciones. El verificador toma todas las filas SQLite entre ambas secuencias. Si su conteo incluye filas fuera del intervalo temporal o fuera de la lista previa a P3, usa el CSV para comparar solo las identidades esperadas. Este bloque compara automáticamente las filas de P3 por secuencia y por hora de origen.
+4. Comparar los conjuntos de ambos ensayos. El verificador toma todas las filas SQLite entre ambas secuencias. Si el conteo incluye filas fuera del intervalo o de la lista previa a P3, cotejar únicamente las identidades esperadas en el CSV. El siguiente bloque compara las filas de P3 por secuencia y hora de origen.
 
    ```bash
    .venv/bin/python - <<'PY'
@@ -354,7 +354,7 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
    ```
 
    Un intervalo vacío, una muestra sin hora o una identidad faltante se anota como tal. El tiempo de puesta al día impreso es un **límite superior observado** al momento de la consulta.
-5. **En la sustentación.** Ejecuta el `SELECT COUNT(*)` y el verificador delante del evaluador. Muestra los dos CSV y llena esta tabla con los resultados reales.
+5. **Sustentación.** Ejecutar `SELECT COUNT(*)` y el verificador ante el evaluador. Presentar los dos CSV y registrar los resultados medidos en la tabla.
 
    | Ensayo | Inicio y restauración UTC | Primera y última seq | SQLite esperado | Coincidencias ThingSpeak | Faltantes o duplicados | Puesta al día (s) | Integridad |
    |---|---|---|---:|---:|---|---:|---|
@@ -365,8 +365,8 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
 
 **Evidencia pedida.** Que el evaluador relance el sistema con la documentación después de P3.
 
-1. **VS Code.** Abre `raspberry_mqtt_v2_actualizado/RUBRICA_FINAL.md` y muestra el diagrama **ESP32 → Mosquitto → SQLite → dashboard y ThingSpeak**. Abre también `requirements.txt` y `schema.sql`.
-2. **Raspberry.** Dale al evaluador esta secuencia de arranque de servicios para la Raspberry instalada. Si ya están activos tras P3 y quiere observar un relanzamiento, puede usar `sudo systemctl stop tostadora-thingspeak tostadora-dashboard tostadora-receptor` y seguir el bloque en orden. Mantén una sola instancia por servicio.
+1. **VS Code.** Presentar el diagrama ESP32 → Mosquitto → SQLite → dashboard y ThingSpeak en `raspberry_mqtt_v2_actualizado/RUBRICA_FINAL.md`, junto con `requirements.txt` y `schema.sql`.
+2. **Raspberry.** El evaluador puede aplicar la secuencia de arranque. Si los servicios de aplicación ya están activos tras P3, detenerlos con `sudo systemctl stop tostadora-thingspeak tostadora-dashboard tostadora-receptor` antes del relanzamiento. Mantener una sola instancia por servicio.
 
    ```bash
    sudo systemctl start mosquitto
@@ -378,6 +378,6 @@ Espera a que las secuencias y las horas de origen avancen. `ts_fuente=rtc` ident
    journalctl -u tostadora-thingspeak -n 8 --no-pager
    ```
 
-3. **Windows.** El evaluador abre el dashboard desde la LAN. En la Raspberry comprueba que llegan líneas `[TELEM]`; después muestra las confirmaciones del publicador cuando haya pendientes. Para una instalación desde cero, el orden, las dependencias y el arranque manual están en la [guía del repositorio](../../raspberry_mqtt_v2_actualizado/RUBRICA_FINAL.md).
+3. **Windows.** El evaluador abre el dashboard desde la LAN. En la Raspberry se comprueba la recepción de líneas `[TELEM]` y, cuando haya pendientes, su confirmación por el publicador. El procedimiento de instalación desde cero figura en la [guía del repositorio](../../raspberry_mqtt_v2_actualizado/RUBRICA_FINAL.md).
 
-**Guarda** una captura de los cuatro servicios activos y el acceso al dashboard. Lleva el procedimiento en el mismo equipo que usarás en la sustentación.
+**Evidencia.** Captura de los cuatro servicios activos y acceso al dashboard desde el equipo de sustentación.

@@ -29,7 +29,7 @@ flowchart LR
     TS -.->|"Lectura para cotejar la entrega"| TX
 ```
 
-## Cómo llega una muestra al dashboard
+## Flujo de telemetría
 
 1. El [firmware](../../main/main.c) registra la hora de origen y el estado de la [máquina de estados](../../components/roaster_fsm/roaster_fsm.c). La telemetría periódica tiene un intervalo nominal de 2 segundos.
 2. El [almacén del ESP32](../../components/data_store/data_store.c) guarda las tramas nuevas en CSV y conserva compatibilidad de lectura con registros JSONL históricos. La cola usa RAM como respaldo cuando falta la tarjeta.
@@ -38,7 +38,7 @@ flowchart LR
 5. [Flask](../../raspberry_mqtt_v2_actualizado/app.py) sirve la página y la API de solo lectura. El [JavaScript](../../raspberry_mqtt_v2_actualizado/static/dashboard.js) consulta cada 5 segundos, actualiza la tabla y la gráfica y muestra el contador de pendientes.
 6. El [publicador](../../raspberry_mqtt_v2_actualizado/thingspeak_publisher.py) ordena los pendientes, los manda por HTTPS en lotes y coteja hora, identidad y valores con una lectura de ThingSpeak. La confirmación de nube queda en `thingspeak_entregas`.
 
-## Dónde ampliar
+## Referencias técnicas
 
 - [Contrato MQTT v2: tópicos, campos y compatibilidad](../CONTRATO_MQTT_V2.md).
 - [Corrección de la ventana de envío y reanudación](../CORRECCION_STORE_FORWARD.md).

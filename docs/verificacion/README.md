@@ -1,6 +1,6 @@
 # Pruebas y evidencia
 
-| Material | Dónde está |
+| Material | Referencia |
 |---|---|
 | **Sustentación de la rúbrica final** | [Guía con los 12 criterios, comandos y evidencias](GUIA_SUSTENTACION_RUBRICA_FINAL.md) |
 | **Arranque y verificación del gateway** | [Procedimiento y matriz de pruebas](../../raspberry_mqtt_v2_actualizado/RUBRICA_FINAL.md) |
@@ -9,7 +9,7 @@
 | **Métricas** | [Muestreo, microSD y MQTT](../METRICAS_ESP32.md) |
 | **Herramientas ejecutables** | [Pruebas de escritorio del gateway](../../raspberry_mqtt_v2_actualizado/test_gateway.py) y [verificador SQLite–ThingSpeak](../../raspberry_mqtt_v2_actualizado/verificar_integracion.py) |
 
-## Qué añadir como evidencia de la ejecución final
+## Evidencias pendientes de la ejecución final
 
 - Capturas del dashboard y su API desde otro equipo de la LAN.
 - Logs y resultados de la prueba de cinco minutos sin Internet y de la recuperación tras apagar la Raspberry, con los intervalos, conteos y tiempos observados.

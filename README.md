@@ -4,7 +4,7 @@ El ESP32 controla la tostión, toma las mediciones y conserva la telemetría pen
 
 ## Documentación
 
-| Si buscas… | Abre |
+| Área | Documentación |
 |---|---|
 | **Esquemático y pines del montaje** | [Hardware: mapa de conexiones vigente y esquemático histórico](docs/hardware/README.md) |
 | **Arquitectura y flujo de datos** | [Diagrama ESP32, Raspberry Pi y ThingSpeak](docs/arquitectura/README.md) |

@@ -34,7 +34,7 @@ flowchart LR
 
 ## Esquemático histórico
 
-El [esquemático preliminar](esquematico-historico.jpg) es una referencia del diseño anterior. Todavía muestra el INA226 y el HX711 y asigna otros GPIO a la termocupla y los botones. Para reproducir las conexiones del firmware de la entrega, usa la tabla de arriba.
+El [esquemático preliminar](esquematico-historico.jpg) documenta el diseño anterior. Incluye el INA226 y el HX711 y asigna otros GPIO a la termocupla y los botones. La tabla de pines registra las conexiones configuradas en el firmware de la entrega.
 
 ## Evidencias de hardware por completar
 

@@ -20,23 +20,23 @@ El firmware y sus tópicos se conservan. La hora del proceso llega del DS3231 a 
 
 ## Arranque manual en Garuda o Raspberry Pi
 
-1. Detén los procesos anteriores del dashboard y del receptor. Guarda una copia de la aplicación y un respaldo consistente de la base, por ejemplo `sqlite3 tostadora.db ".backup tostadora-respaldo.db"`. Copia a la carpeta habitual los archivos de esta entrega, incluyendo `static/dashboard.js`. Conserva tu `tostadora.db`, la configuración del broker y las credenciales privadas. El receptor agrega tablas e índices con `IF NOT EXISTS` y conserva las filas v1/v2.
-2. En esa carpeta ejecuta `python3 -m venv .venv` y `.venv/bin/python -m pip install -r requirements.txt`. Si ya tienes un entorno válido puedes reutilizarlo.
-3. Si aún no existe `.env`, créalo con `(umask 077; cp -n .env.example .env)`. Completa las variables del broker y, para nube, el ID y la Write API Key del canal. Para un canal privado agrega también la Read API Key. Usa el mismo `DEVICE_ID`, `THINGSPEAK_CHANNEL_ID` y `TOSTADORA_DB` en las terminales. El archivo `.env` queda excluido del repositorio. En Bash, carga las variables con `set -a; . ./.env; set +a`. Los valores con espacios o caracteres de shell necesitan comillas.
-4. Inicia tu broker existente. Si ya es servicio, usa `sudo systemctl start mosquitto`. Si estás usando el archivo de prueba de Garuda, usa `mosquitto -c "$PWD/mosquitto-prueba.conf" -v`. La sesión del receptor usa un identificador estable y ACK manual. Si quieres conservar también el estado de sesión del broker entre reinicios, verifica que Mosquitto tenga persistencia habilitada y directorio de datos escribible.
-5. Inicia cada proceso en su propia terminal, desde la misma carpeta y con las variables del paso 3 cargadas.
+1. Detener los procesos anteriores del dashboard y del receptor. Respaldar la aplicación y la base de datos. Para SQLite se puede usar `sqlite3 tostadora.db ".backup tostadora-respaldo.db"`. Copiar los archivos de la entrega, incluidos `templates/` y `static/`. Conservar `tostadora.db`, la configuración del broker y las credenciales privadas. El receptor agrega tablas e índices con `IF NOT EXISTS` y conserva las filas v1/v2.
+2. En el directorio de instalación, ejecutar `python3 -m venv .venv` y `.venv/bin/python -m pip install -r requirements.txt`. También se puede reutilizar un entorno válido.
+3. Si no existe `.env`, crearlo con `(umask 077; cp -n .env.example .env)`. Configurar las variables del broker y, para ThingSpeak, el ID y la Write API Key del canal. Los canales privados requieren también la Read API Key. Usar los mismos valores de `DEVICE_ID`, `THINGSPEAK_CHANNEL_ID` y `TOSTADORA_DB` en todas las terminales. `.env` se excluye del repositorio. En Bash, cargar las variables con `set -a; . ./.env; set +a`. Los valores con espacios o caracteres de shell necesitan comillas.
+4. Iniciar el broker existente. Si está instalado como servicio, ejecutar `sudo systemctl start mosquitto`. Para la configuración de prueba en Garuda, ejecutar `mosquitto -c "$PWD/mosquitto-prueba.conf" -v`. El receptor usa un identificador de sesión estable y ACK manual. La recuperación de sesiones del broker tras un reinicio requiere persistencia habilitada y un directorio de datos con permisos de escritura.
+5. Iniciar cada proceso en su propia terminal, desde el mismo directorio y con las variables del paso 3 cargadas.
 
    | Orden | Comando | Comprobación |
    |---|---|---|
    | 1 | `.venv/bin/python subscriber.py` | «Base de datos lista» y nuevas líneas `[TELEM]`. |
-   | 2 | `.venv/bin/python app.py` | En otro equipo de la LAN, abre `http://IP_DEL_GATEWAY:5000`. Habilita el puerto TCP 5000 solo para la red de ensayo. |
+   | 2 | `.venv/bin/python app.py` | Acceso desde otro equipo de la LAN a `http://IP_DEL_GATEWAY:5000`. El puerto TCP 5000 queda limitado a la red de ensayo. |
    | 3 | `.venv/bin/python thingspeak_publisher.py` | Muestra el tamaño de los lotes aceptados y, al leerlos de vuelta, las confirmaciones. |
 
-   Puedes arrancar solo el receptor y la web durante el ensayo sin Internet. El dashboard funciona como monitor de solo lectura en la LAN. El endpoint incremental se comprueba con `curl -fsS 'http://IP_DEL_GATEWAY:5000/api/datos?desde_id=0'`. Usa `siguiente_id` de la respuesta en la siguiente solicitud. Las lecturas de la web son de solo lectura, con un timeout de SQLite de 1 s y respuesta 503 si temporalmente no se puede consultar la base.
+   El receptor y el dashboard pueden arrancar sin Internet. El dashboard funciona como monitor de solo lectura en la LAN. El endpoint incremental se comprueba con `curl -fsS 'http://IP_DEL_GATEWAY:5000/api/datos?desde_id=0'`. La siguiente solicitud utiliza `siguiente_id` de la respuesta anterior. SQLite tiene un timeout de 1 s. La API devuelve HTTP 503 si la base está temporalmente indisponible.
 
 ## Configuración del canal ThingSpeak
 
-Usa un canal dedicado para este dispositivo y para este mapeo de campos. Activa los ocho campos y configura sus etiquetas y unidades en las gráficas. Verifica que el evaluador tenga acceso a la vista de gráficas por el mecanismo que elijas para ese canal. La Write API Key permanece en el gateway.
+Utilizar un canal dedicado al dispositivo y activar los ocho campos con sus etiquetas y unidades. El evaluador debe tener acceso a las gráficas del canal. La Write API Key permanece en el gateway.
 
 | Campo | Nombre y unidad | Columna SQLite |
 |---|---|---|
@@ -76,16 +76,16 @@ El publicador usa los valores originales de SQLite, omite los nulos y manda lote
 
 ## Prueba de continuidad y evidencia
 
-1. Confirma primero que el ESP32 publica con UTC de origen válido y el panel avanza. Anota la última secuencia. Corta **solo la salida a Internet** del gateway durante cinco minutos y conserva el enlace LAN entre el ESP32 y Mosquitto. La tabla local debe continuar y los pendientes deben crecer.
-2. Anota la primera y última `seq` del intervalo de telemetría. Restituye Internet y anota `date +%s` en ese instante. El publicador debe drenar los registros pendientes.
-3. En la misma carpeta y con el mismo entorno ejecuta el siguiente comando sustituyendo los tres valores de ejemplo. Repite mientras queden diferencias. El verificador lee el canal por HTTPS, genera `evidencia_thingspeak.csv` y compara la hora y valores de cada fila seleccionada. El tiempo que informa es un límite superior observado en el momento de ejecutar la consulta.
+1. Comprobar que el ESP32 publica con hora UTC de origen válida y que el panel se actualiza. Registrar la última secuencia. Cortar el acceso a Internet del gateway durante cinco minutos y mantener el enlace LAN entre el ESP32 y Mosquitto. La tabla local debe seguir actualizándose y los pendientes deben aumentar.
+2. Registrar la primera y última `seq` del intervalo. Restituir Internet y registrar en ese instante la salida de `date +%s`. El publicador debe enviar los registros pendientes.
+3. Desde el mismo directorio y con el mismo entorno, ejecutar el siguiente comando con los valores del ensayo. Repetir mientras queden diferencias. El verificador lee el canal por HTTPS, genera `evidencia_thingspeak.csv` y compara la hora y los valores de las filas seleccionadas. El tiempo informado es un límite superior observado al ejecutar la consulta.
 
    ```bash
    .venv/bin/python verificar_integracion.py 1000 1149 --restaurado-epoch 1796746193
    ```
 
-4. Repite con un corte de alimentación del gateway durante el período con pendientes, usando una copia de respaldo. Tras arrancar, ejecuta `sqlite3 tostadora.db 'PRAGMA integrity_check;'`, relanza los procesos y compara el intervalo. Rastrea diferencias entre captura ESP32, recepción local y publicación en ThingSpeak por separado.
-5. Registra únicamente observaciones reales.
+4. Realizar un respaldo y repetir el ensayo con un corte de alimentación del gateway mientras existan pendientes. Tras el arranque, ejecutar `sqlite3 tostadora.db 'PRAGMA integrity_check;'`, relanzar los procesos y comparar el intervalo. Registrar por separado las diferencias entre la captura en el ESP32, la recepción local y la publicación en ThingSpeak.
+5. Registrar los resultados observados.
 
    | Ensayo | UTC inicio / fin | SQLite | ThingSpeak coincidentes | Puesta al día (s) | Integrity check |
    |---|---|---|---|---|---|

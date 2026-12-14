@@ -1,14 +1,14 @@
 # Sincronización del dashboard MQTT v2
 
-La entrega final incorpora el receptor y el publicador persistente. Usa la [guía de la rúbrica final](RUBRICA_FINAL.md) para instalar esta carpeta completa. Los pasos que siguen documentan la actualización anterior del dashboard.
+La [guía de la rúbrica final](RUBRICA_FINAL.md) documenta la instalación completa, incluido el receptor y el publicador persistente. Esta sección describe la actualización del dashboard.
 
 ## Archivos que deben aplicarse
 
-En la Raspberry, guarda una copia de los archivos activos del dashboard. Copia [app.py](app.py), los archivos de `templates/` y los de `static/` a la carpeta que ejecuta el dashboard. Reinicia únicamente el servicio o proceso que sirve el dashboard y recarga la página. Conserva su directorio de trabajo y su entorno actual.
+Respaldar los archivos activos del dashboard en la Raspberry. Copiar [app.py](app.py), `templates/` y `static/` a la carpeta del dashboard. Reiniciar el servicio web con su mismo directorio de trabajo y entorno. Recargar la página.
 
-El receptor, el validador, el esquema y las consultas del paquete original ya guardan y exponen los campos del proceso. Conserva `subscriber.py`, `mqtt_v2.py`, `schema.sql`, `consultas.py`, la base y la configuración MQTT. El dashboard conserva las rutas de consulta y se limita a mostrar el estado reportado.
+El receptor, el validador, el esquema y las consultas del paquete original guardan y exponen los campos del proceso. La actualización utiliza los archivos `subscriber.py`, `mqtt_v2.py`, `schema.sql` y `consultas.py` existentes, junto con la base y la configuración MQTT. El dashboard conserva las rutas de consulta y muestra el estado reportado.
 
-Para aplicar también la corrección de fase en pausa y la captura inmediata de transiciones, flashea manualmente la aplicación ESP32 compilada en este proyecto. Puedes actualizar el dashboard primero. Las muestras históricas mantienen los valores que traían al generarse.
+La corrección de fase en pausa y la captura inmediata de transiciones requieren flashear manualmente la aplicación compilada para ESP32. El dashboard puede actualizarse antes del firmware. Las muestras históricas conservan sus valores de origen.
 
 ## Auditoría del ESP32
 
