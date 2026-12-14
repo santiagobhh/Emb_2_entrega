@@ -20,4 +20,4 @@ Thumbs.db
 
 # Credenciales privadas WiFi
 wifi_credentials.h
-components/mqtt_manager/mqtt_credentials.h
+mqtt_credentials.h
