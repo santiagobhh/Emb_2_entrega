@@ -14,8 +14,12 @@
 
 La [cronología de commits y etiquetas](EVOLUCION.md) documenta el paso del primer firmware a la versión con MQTT, persistencia y gateway. La [arquitectura de la entrega](../arquitectura/README.md) presenta los módulos integrados. Las [métricas del ESP32](../arquitectura/METRICAS_ESP32.md) y las [pruebas automatizadas del gateway](../codigo/gateway/test_gateway.py) documentan las comprobaciones técnicas.
 
+## Maqueta armada
+
+![Vista general de la maqueta armada](maqueta-armada.png)
+
 ## Documentación del prototipo pendiente
 
 - Esquema eléctrico del montaje final, con alimentación, etapa de potencia y protecciones.
-- Lista de materiales de la variante montada, fotografías del prototipo y documentación mecánica del tambor.
+- Lista de materiales de la variante montada y documentación mecánica del tambor.
 - Registro de los ensayos físicos con fecha, versión, condiciones, mediciones y resultados observados.
