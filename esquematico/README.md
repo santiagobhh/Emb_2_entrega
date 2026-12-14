@@ -1,5 +1,7 @@
 # Esquemático y conexiones
 
+[Conexiones del ESP32 por módulo](CONEXIONES_ESP32.md)
+
 Este diagrama representa las **señales GPIO configuradas en la entrega**. La referencia para el cableado lógico es [`config_pins.h`](../codigo/firmware/components/config_pins/include/config_pins.h). Queda pendiente documentar el esquema eléctrico completo de la etapa de potencia tal como quedó montada.
 
 ![Diagrama de conexiones lógicas del ESP32](conexiones-esp32.png)
